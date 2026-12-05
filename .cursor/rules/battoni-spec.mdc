@@ -9,9 +9,9 @@ alwaysApply: false
 > feature has a screen, build the final visual proposal (settled decisions + working demo). Ends
 > with a closed spec and, if there is a screen, an approved and frozen proposal. Then `/clear`.
 >
-> **Usage:** `/battoni-spec <id>` — e.g. `/battoni-spec rnc-2`. Can be re-run: it resumes
-> from the spec's current state. `away` (`/battoni-spec <id> away`) chains into `/battoni-plan`
-> in this session (`.claude/feature-flow.md`, "Two modes").
+> **Usage:** `/battoni-spec <id> [attended]` — e.g. `/battoni-spec balancia-2`. Can be re-run: it resumes
+> from the spec's current state. By default (away) it chains into `/battoni-plan`
+> in this session; `attended` stops after this row (`.claude/feature-flow.md`, "Two modes").
 > Reference: `.claude/feature-flow.md`, sections "spec.md" and "proposal.html".
 > Replaces, for the feature track, the decisions of `/battoni-new-proposal`, `/battoni-grill-me`
 > and the `plans/decisoes/<date>-<slug>-*.md` files.
@@ -104,5 +104,5 @@ here the page is frozen; the Chrome QA compares against the local file.
 
 End with one line: the spec path, the proposal's absolute path if any (and its published link, if
 it has one), and the next command —
-`/clear`, then `/battoni-plan <id>`. With `away`: no `/clear`, unless the context passed ~150k;
-go straight on to `/battoni-plan <id> away`.
+`/battoni-plan <id>`. By default (away): no `/clear`, unless the context passed ~150k; go
+straight on. With `attended`: `/clear`, then `/battoni-plan <id> attended`.

@@ -8,14 +8,14 @@ alwaysApply: false
 > clean-context reviewer compare the plan with the spec, and get the owner's approval. Writes
 > `plan.md` and the first `state.md`. Then `/clear`.
 >
-> **Usage:** `/battoni-plan <id> [away]` — runs in **plan mode**; nothing is built here. `away`
-> prepares the plan for `/battoni-run` (`.claude/feature-flow.md`, "Two modes").
+> **Usage:** `/battoni-plan <id> [attended]` — runs in **plan mode**; nothing is built here. By
+> default (away) it prepares the plan for `/battoni-run`; `attended` plans one
+> `/battoni-start-session` per phase (`.claude/feature-flow.md`, "Two modes").
 > Reference: `.claude/feature-flow.md`, sections "plan.md" and "state.md".
 
 ## Step 0 — Load
 
-- Read `specs/<id>-*/intent.md` and `spec.md`. **Never `proposal.html`** (its visible details come
-  from a Sonnet subagent, Step 1).
+- Read `specs/<id>-*/intent.md` and `spec.md`. **Never `proposal.html`.**
 - Intent must be `approved` and spec status `closed`. Open decisions → stop and send the owner back to `/battoni-spec <id>`.
 - Load the rules of the sub-projects the spec touches (`/battoni-start-session` Step 2) and the
   folder `RULES.md` chain of every unit it names. Read code only by slice (`grep -n`, then
@@ -28,23 +28,7 @@ Write the plan with the reference template. For each phase:
 - **files** — each file marked new or changed, and any `RULES.md` + `CHANGELOG.md` to add or bump;
 - **tests first** — the tests that are written and seen failing before the code;
 - **proves** — the `A#` this phase makes green. Every A# is proved by exactly one phase;
-- **done when** — a check that can be run;
-- **looks like** (app phases, when the spec has an approved proposal) — the proposal's visible
-  details for the screen this phase builds: labels, hints, placeholders, field order, button
-  states. Spawn one `general-purpose` agent with `model: sonnet`, give it the path of
-  `proposal.html` and the spec's `## Screens`, and ask for exactly that list per screen, no
-  opinions. You still never open the proposal.
-
-Then the **`## QA` block** (`.claude/feature-flow.md`, "plan.md"):
-
-- **Data** — for each A#, does the "Given" state exist in the demo seeders (read
-  `database/seeders/` by slice)? Each one that does not becomes a `<Feature>QaSeeder` task, with
-  its own Pest test, in the phase that builds the behaviour: local/testing only, never in
-  `seeders.local.php`, invented names only.
-- **Env** — local, with the API and SPA URLs; never production data. **Logins** — the role of each
-  round and its username in the project's QA notes (`qa.local.md`).
-- **Human round** — ask the owner in one `AskUserQuestion` (rule 3): a human round, yes
-  (recommended) or no; the tester; and whether the merge waits for it or it runs after.
+- **done when** — a check that can be run.
 
 Bottom-up order (api before app; inside each, the order in the reference). A phase fits one session:
 if it touches more than ~10 files or two sub-projects with UI, split it. **Context budget:** a
@@ -54,6 +38,20 @@ into the component with its own tests, then the view. Name the convention rules
 that matter in each phase concretely (`MAddEdit{Entity}Form` in `MMainDialog`, granular list
 updates, `canX` computeds, the api.balancia request flow, migrations as `arcus-api-architecture` §3 says for this project — folded into `create_*`
 before launch, `add_*_to_*` on a published table after).
+
+Then the **`## QA` block** (`.claude/feature-flow.md`, "plan.md"):
+
+- **Data** — for each A#, does the "Given" state exist in the demo seeders (read
+  `api.balancia/database/seeders/` by slice)? Each one that does not becomes a `<Feature>QaSeeder` task,
+  with its own Pest test, in the phase that builds the behaviour: local/testing only, never in
+  `seeders.local.php`, invented names only.
+- **Env** — local, with the API and SPA URLs written in full, the SPA's port included (the `up:` line
+  `make wt-up` prints; "see `make wt-port`" lost the port in the script and the doc, qa-dryrun
+  17/11/2026), and the **language** the QA login sees the app in (the seeded user's locale, else the
+  app default): the script's labels are written in it. Never production data. **Logins** — the role of each
+  round and its username in the project's QA notes (`qa.local.md`).
+- **Human round** — ask the owner in one `AskUserQuestion`: a human round, yes (recommended) or no;
+  the tester; and whether the merge waits for it or it runs after.
 
 ## Step 2 — Clean-context review
 
@@ -84,11 +82,11 @@ Present the plan with `ExitPlanMode`. On approval:
 - rewrite `state.md`: `Stage: plan`, nothing done, Next = F1 and the command, no pitfalls yet;
 - commit both on the feature branch: `<id>: Add the plan`.
 
-End with one line: the next command — `/clear`, then `/battoni-start-session <id>` once per phase
-(or `/loop /battoni-run <id>` to build them with nobody there).
+End with one line: the next command — `/clear`, then `/loop /battoni-run <id>`. With `attended`:
+`/clear`, then `/battoni-start-session <id>` once per phase.
 
-**With `away`, before approval.** Add to the Step 2 reviewer's task: "and every question a phase
+**Away (the default), before approval.** Add to the Step 2 reviewer's task: "and every question a phase
 would have to stop and ask the owner". Grill those with the owner (`AskUserQuestion`, as many
 rounds as it takes) and write each answer into the phase it belongs to, so the build meets none.
 Then ask the three `## Away run` settings listed in `/battoni-run`, Step 0.2, and write the block into `state.md`
-with the plan. End with: `/loop /battoni-run <id>`.
+with the plan. With `attended`, skip this paragraph.

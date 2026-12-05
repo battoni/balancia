@@ -57,7 +57,7 @@ Outcome per unit:
 ## Step 4a — Default mode (auto-update, writes)
 
 - **stale** → refresh the unit's `RULES.md` so it matches the new code (delegate to `/battoni-generate-component-rules` for app.balancia or `/battoni-generate-api-rules` for api.balancia via their **UPDATE** path — preserve human edits, change only the drifted sections), then **bump the version**:
-  - Pick the SemVer bump per `cortex/sync/SCHEMA.md`: **MAJOR** for a breaking contract change, **MINOR** for additive, **PATCH** for clarification.
+  - Pick the SemVer bump per Cerebrus: `sync/SCHEMA.md`: **MAJOR** for a breaking contract change, **MINOR** for additive, **PATCH** for clarification.
   - Add a new top entry to the unit's `CHANGELOG.md` (canonical source), then set `RULES.md` frontmatter `version:` to equal it. For `origin: balancia` units, set `based-on:` = the new `version:` too (they track together in balancia itself).
 - **missing** → create `<unit>/RULES.md` + `<unit>/CHANGELOG.md` at `1.0.0` via the generator's CREATE path (frontmatter + sibling CHANGELOG per SCHEMA).
 - **unbumped** → content is fine; just add the CHANGELOG entry + bump `version:` (and `based-on:`) to match.

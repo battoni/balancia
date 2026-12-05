@@ -26,11 +26,13 @@ failure — static checks first, because they fail in seconds:
 2. `make check-api` — api.balancia, whole app: `vendor/bin/pint --test` and PHPStan (`vendor/bin/phpstan analyse`)
 3. `make check-portal` — the docs portal's extracted data, gate tests and markdown lint; skipped when there is no `docs.balancia/`
 4. `make check-cortex` — only in the repo the sync starts from (skipped where `.cortex-sync.conf` exists): `sync.py --audit`, `test_sync.py`, `test_backport.py`, the engine and init proofs
-5. `make sync-mirror-check` — every `.cursor` mirror identical to its `.claude` source
+5. `make check-docs` — a codelumen page changed on the branch (regenerated rule and command pages included) means `codelumen/changelog.md` changed too: `scripts/codelumen-changelog-check.sh`; skipped where there is no handbook
 6. `make sanitize` — `npm run lint`, `npm run format`, `npm run sort-locales` in app.balancia. These **fix** files instead of only checking them, so a green run can still leave changes to commit
 7. `make test-all` — app.balancia unit/integration (`test:unit:run`, a single run — never watch mode), app.balancia e2e (`test:e2e`), api.balancia `pest`
 
-What CI runs and this does not: the portal and handbook **builds**, the landing's `npm test`, and `composer audit`.
+The `.cursor` mirror parity step (`make sync-mirror-check`) is gone: Cursor was retired on 2026-12-02 (balancia-6), and nothing is mirrored any more.
+
+What CI runs and this does not: the portal and handbook **builds**, the landing's `npm test`, and `composer audit`. With CI switched off, `/battoni-verify` Step 2 runs them for the parts a feature touched. What this runs and CI does not: `check-docs`.
 
 A repo without an app or an API (a tooling-only copy, such as a site-only repo) has none of those
 targets: its `pre-commit` is its own suite, and its Makefile says which.

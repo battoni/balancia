@@ -28,8 +28,8 @@ What the monorepo contains, what each sub-project does, and the core workflow pr
 
 Explain the two layers:
 
-- **Rules** (`.claude/rules/` and `.cursor/rules/`) — activate automatically by file path via glob patterns. No manual loading during implementation.
-- **Context** (`CLAUDE.md` and `project-context.mdc`) — always loaded, gives the AI project awareness from the first message.
+- **Rules** (`.claude/rules/`) — activate automatically by file path via glob patterns. No manual loading during implementation.
+- **Context** (`CLAUDE.md`) — always loaded, gives the AI project awareness from the first message.
 
 Explain the planning gap and how `/battoni-start-session` solves it.
 
@@ -90,9 +90,9 @@ Opening a PR:         /battoni-create-pr
 
 ### How to add or update a rule
 
-Edit only the canonical file in `.claude/rules/` (or `.claude/commands/`), then run `make sync-mirror` to regenerate its `.cursor/rules/*.mdc` mirror — never edit the mirror by hand. A repo whose Makefile has no `sync-mirror` (a tooling-only copy) edits the `.mdc` twin too, with a body identical to the `.claude` source. `make sync-mirror-check` (part of `make pre-commit`) and the CI mirror job fail when the two bodies differ. Regenerate the handbook pages with `make docs-gen`, and add an entry to `cortex/CHANGELOG.md`.
+Edit the file in `.claude/rules/` (or `.claude/commands/`): it is the only copy. Regenerate the handbook pages with `make docs-gen`, and add an entry to `cortex/CHANGELOG.md`.
 
-**Retired:** "No syncing needed — there is only one copy of each rule." There are two, and `cortex/sync/cursor_mirror.py` is what keeps them one.
+**Retired:** "run `make sync-mirror` to regenerate the `.cursor/rules/*.mdc` mirror." Cursor was retired on 2026-12-02 (balancia-6): the owner no longer uses it, and the mirror made every rule change twice. A child still holding `.cursor/` loses it at its next sync with `--prune-retired`.
 
 ---
 

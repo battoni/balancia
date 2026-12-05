@@ -5,7 +5,7 @@ alwaysApply: false
 ---
 # Vue/TS Mandatory Checklist
 
-**Canonical rule set:** `.claude/rules/celer-*` (files `01`–`09`; folder summaries in `.cursor/rules/celer-folder-*`).
+**Canonical rule set:** `.claude/rules/celer-*` (files `01`–`09`). The folder summaries in `.cursor/rules/celer-folder-*` went with Cursor's retirement (2026-12-02, balancia-6): the folder `RULES.md` chain carries the same rules.
 
 **Before writing ANY Vue/TS code in this project:**
 
