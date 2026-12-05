@@ -58,7 +58,9 @@ const pendingLost = ref<PendingLostMove | null>(null);
 const canUpdate = computed(() => userStore.hasPermission(PIPELINE_PERMISSIONS.update));
 const canManageData = computed(() => canUpdate.value && userStore.hasPermission(PIPELINE_PERMISSIONS.firmSettings));
 // The consent's summary follows what it was asked for: a beta signup agreed to be contacted about the beta, not to be introduced to partners (Chrome QA 1.10).
-const consentKey = computed(() => (lead.value?.channel === LEAD_CHANNEL.BETA ? 'pipeline.lead.consent.beta' : 'pipeline.lead.consent'));
+const consentKey = computed(() =>
+  lead.value?.channel === LEAD_CHANNEL.BETA ? 'pipeline.lead.consent.beta' : 'pipeline.lead.consent'
+);
 // rnc-4 W38: the partner matches and the referral are the partner network's (404 without `partners`).
 const hasPartners = computed(() => userStore.hasModule(FIRM_MODULE.PARTNERS));
 const isAnonymised = computed(() => Boolean(lead.value?.anonymised_at));
@@ -80,7 +82,10 @@ const profileRows = computed(() => {
     return [
       { key: 'role', value: profile.role || empty },
       { key: 'location', value: profile.city ? `${profile.city}/${profile.uf ?? ''}` : empty },
-      { key: 'clientsBand', value: profile.clients_band ? t(`site.product.form.bands.${profile.clients_band}`) : empty },
+      {
+        key: 'clientsBand',
+        value: profile.clients_band ? t(`site.product.form.bands.${profile.clients_band}`) : empty,
+      },
       { key: 'message', value: profile.message || empty },
       { key: 'path', value: t(`pipeline.lead.profile.paths.${current.path}`) },
       { key: 'source', value: t(`pipeline.sources.${current.source}`) },

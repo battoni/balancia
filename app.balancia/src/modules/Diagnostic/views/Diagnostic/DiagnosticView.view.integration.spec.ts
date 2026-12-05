@@ -90,6 +90,8 @@ async function answerQuizStepOne() {
   await waitFor(() => expect(requests.some((request) => request.method === 'POST')).toBe(true));
   await fireEvent.click(screen.getByTestId('sector-servicos'));
   await fireEvent.click(screen.getByTestId('regime-simples'));
+  // The button is `loading` (so disabled) while the start POST is still being saved; a click then is ignored.
+  await waitFor(() => expect(screen.getByTestId('step-next')).toBeEnabled());
   await fireEvent.click(screen.getByTestId('step-next'));
   await screen.findByTestId('contact-form');
 }
