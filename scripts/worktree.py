@@ -977,7 +977,7 @@ class Teardown:
                 self.database = worktree_database(env, self.label, self.recorded_database)
         except WtError as error:
             return str(error)
-        if env is None:
+        if env is None and (self.main / API_DIR).is_dir():
             return f'{API_DIR}/.env is missing in the main checkout, so its database cannot be checked local'
         self.env = env
         self.branch = git_out(self.wt, 'branch', '--show-current')
