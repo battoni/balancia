@@ -1518,6 +1518,21 @@ class DownTest(TeardownSandbox):
         self.assert_untouched(out, 'APP_ENV')
         self.assertEqual(self.lines('mysql'), [])
 
+    def test_a_missing_main_api_env_is_refused_while_the_api_folder_exists(self) -> None:
+        (self.repo / L.api / '.env').unlink()
+        out = self.run_down()
+        self.assert_untouched(out, f'{L.api}/.env is missing')
+        self.assertEqual(self.lines('mysql'), [])
+
+    def test_a_repo_with_no_api_folder_is_torn_down_with_no_database_check(self) -> None:
+        shutil.rmtree(self.repo / L.api)
+        out = self.run_down()
+        self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
+        self.assertFalse(self.wt.exists(), 'the worktree folder is still there')
+        self.assertFalse(self.branch_exists(f'feature/{wid(9)}'), 'the local branch is still there')
+        self.assertEqual(self.drops(), [], 'a database was dropped in a repo with none')
+        self.assertEqual(self.lines('mysql'), [])
+
     def test_a_record_database_that_is_not_a_worktree_database_is_refused(self) -> None:
         record = json.loads((self.wt / '.worktree.json').read_text())
         (self.wt / '.worktree.json').write_text(json.dumps({**record, 'database': DB}))
@@ -1688,6 +1703,23 @@ class GcTest(TeardownSandbox):
         self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
         self.assertFalse(bare.exists())
         self.assertEqual(self.drops(), [], 'gc dropped a database no record named')
+
+    def test_a_repo_with_no_api_folder_has_its_merged_worktree_torn_down(self) -> None:
+        merged = self.worktree(wid(70))
+        self.merge(wid(70), 70)
+        shutil.rmtree(self.repo / L.api)
+        out = self.run_gc()
+        self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
+        self.assertFalse(merged.exists())
+        self.assertEqual(self.drops(), [])
+
+    def test_a_missing_main_api_env_keeps_the_worktree_while_the_api_folder_exists(self) -> None:
+        kept = self.worktree(wid(71))
+        self.merge(wid(71), 71)
+        (self.repo / L.api / '.env').unlink()
+        out = self.run_gc()
+        self.assertTrue(kept.is_dir())
+        self.assertIn(f'{L.api}/.env is missing', out.stdout)
 
     def test_an_active_worktree_is_kept_with_its_reason_not_left_behind(self) -> None:
         active = self.worktree(wid(54))
