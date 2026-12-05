@@ -117,12 +117,16 @@ const standing = computed(() => {
 
 // HELPERS
 function formatShortReal(cents: number): string {
-  return new Intl.NumberFormat('pt-BR', {
+  // `trailingZeroDisplay` is ES2023 and the app's lib stops at ES2022, so the type is widened here.
+  const options: Intl.NumberFormatOptions & { trailingZeroDisplay?: 'auto' | 'stripIfInteger' } = {
     currency: 'BRL',
     maximumFractionDigits: 1,
     notation: 'compact',
     style: 'currency',
-  }).format(cents / CENTS_PER_REAL);
+    trailingZeroDisplay: 'stripIfInteger',
+  };
+
+  return new Intl.NumberFormat('pt-BR', options).format(cents / CENTS_PER_REAL);
 }
 
 function formatMoment(iso: string, withTime: boolean): string {
