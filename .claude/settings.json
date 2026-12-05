@@ -22,8 +22,14 @@
       "Bash(grep*)",
       "Bash(find*)",
       "Bash(mysql *)",
-      "Bash(rtk make wt-*)",
-      "Bash(make wt-*)",
+      "Bash(rtk make wt-new*)",
+      "Bash(rtk make wt-up*)",
+      "Bash(rtk make wt-app*)",
+      "Bash(rtk make wt-port*)",
+      "Bash(make wt-new*)",
+      "Bash(make wt-up*)",
+      "Bash(make wt-app*)",
+      "Bash(make wt-port*)",
       "Bash(for *)"
     ],
     "deny": []
