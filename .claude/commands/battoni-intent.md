@@ -4,8 +4,9 @@
 > and `facts.md` (the research, written by a Sonnet subagent). Ends with the owner approving one
 > page, then `/clear`.
 >
-> **Usage:** `/battoni-intent <the idea in a sentence> [context…] [away]` — `away` chains into
-> `/battoni-spec` and `/battoni-plan` in this session (`.claude/feature-flow.md`, "Two modes").
+> **Usage:** `/battoni-intent <the idea in a sentence> [context…] [attended]` — by default (away) it chains
+> into `/battoni-spec` and `/battoni-plan` in this session; `attended` stops after this row
+> (`.claude/feature-flow.md`, "Two modes").
 > Reference: `.claude/feature-flow.md` (tracks, IDs, the file formats). Read its sections
 > "Three tracks", "Task IDs", "intent.md" and "facts.md" — not the whole file.
 
@@ -26,14 +27,17 @@
    which track you would use and why, in one line, and ask. Trivial → stop and just do it, no ID.
 2. Small or feature → take the next ID (reference, "Task IDs"). Slug in English, 2–4 words,
    kebab-case. **Claim it at once, in its own worktree** — never a branch switch in the main
-   checkout, which stays on `main` (the Bash guard blocks it there):
+   checkout, which stays on `main` (`.claude/feature-flow.md`, "Worktrees"):
    - feature: `rtk make wt-new ID=<id> SLUG=<slug>` (branch `feature/<id>-<slug>` from the fetched
-     `origin/main`, no upstream), then `EnterWorktree` with `path: .claude/worktrees/<id>`;
-   - small: `rtk make wt-new ID=<id> BRANCH=fix/<id>-<slug>`, then `EnterWorktree` the same way.
-   balancia has no `wt-up`: it serves through Valet and copies a MySQL database, and this project runs
-   on `php artisan serve` and SQLite, so `wt-up` refuses. A browser round in the worktree uses
-   `make fresh-seed`, `make serve-api` and `make serve-app` from it, with the main stack stopped
-   (`.claude/feature-flow.md`, "Worktrees").
+     `origin/main`, no upstream), then `EnterWorktree` with `path: .claude/worktrees/<id>`, then
+     `rtk make wt-up` inside it (its Valet sites `api.<label>.<project>.test` and
+     `app.<label>.<project>.test`, its own DB copy, both `.env` files);
+   - small: `rtk make wt-new ID=<id> BRANCH=fix/<id>-<slug>`, then `EnterWorktree` the same way;
+     `rtk make wt-up` only when it will need a browser.
+   `wt-up` refusing with "Valet is not trusted yet" is the owner's one-time step: they run the line
+   it prints (`/opt/homebrew/bin/valet trust`) in a real terminal, since an `!` command cannot read
+   the sudo password, and the binary goes by its path because their zsh wraps `valet` in a broken
+   function. Then `rtk make wt-up` again.
 3. Small → stop here: the five-line intent goes into the PR body and the work goes on with
    `/battoni-grill-me` in plan mode. No folder.
 4. Feature → create `specs/<id>-<slug>/` in the worktree. It is versioned: invented examples
@@ -80,5 +84,6 @@ Write the first `state.md` (`Stage: intent`, `Worktree: .claude/worktrees/<id>`,
 Show the owner the intent (it fits one screen) and ask for approval with `AskUserQuestion` (approve / change
 something), together with anything `facts.md` contradicted in their answers. On approval set `Status: approved <date>`.
 
-End with one line: the folder path and the next command — `/clear`, then `/battoni-spec <id>`.
-With `away`: no `/clear`; go straight on to `/battoni-spec <id> away`.
+By default (away): no `/clear`; go straight on to `/battoni-spec <id>`.
+With `attended`: end with one line, the folder path and the next command — `/clear`, then
+`/battoni-spec <id> attended`.

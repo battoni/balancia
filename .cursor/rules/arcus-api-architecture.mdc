@@ -73,6 +73,12 @@ sequenceDiagram
   and then `from($request)` is `$request->all()` — a field with no rule, or one an `exclude_*` rule
   removed, reaches the service (chapaja). Keep that order; `DtoValidatedInputTest` fails without it.
 
+  **`from($request)` validates a second time; `from($request->validated())` does not.** Handed a
+  request, laravel-data applies rules inferred from the DTO's types, and a non-nullable `array` infers
+  `required`: an empty list the FormRequest allowed answered 422 (balancia-4: a card with no tag, a
+  review question with no print). Use `validated()` when a DTO property can be stricter than its
+  FormRequest rule — an optional or empty list above all.
+
   ```php
   // Modules/Auth/DTOs/LoginDTO.php
   class LoginDTO extends Data
@@ -363,6 +369,13 @@ foreign `insert` skips all three (lifeshifter). A read is allowed, and it is **d
 module's `RULES.md` lists every table it reads from another module, so a change to that table has a
 list of who to tell.
 
+**A new model is audited, or excluded with a reason.** Every class under `app/Models` and
+`app/Modules/*/Models` uses `App\Modules\Audit\Concerns\Auditable`, or is listed in
+`audit.exclusions` (`config/audit.php`, or `config/audit.local.php` for a project's own) with the
+reason it leaves no trail — a derived row, another history, a secret. `AuditArchTest` fails naming
+the model that is neither. The rest of the contract (what a write records, domain events, reads) is
+the Audit module's `RULES.md`.
+
 ---
 
 ## 3. Migrations — edit the create, never write an ALTER (CRITICAL)
@@ -381,6 +394,21 @@ migration is the ONLY description of that table, and it is edited until it is ri
 - **Data migrations that backfill existing rows are deleted, not kept.** On a fresh database
   they are no-ops, and a no-op that reads like a step is worse than no step. Whatever they
   backfilled belongs in a seeder.
+- **One exception: a change to the permission-key catalogue that strands roles created by hand
+  may ship one backfill.** A seeder rewrites only the roles it seeds, so a role a project made on
+  its own roles screen keeps the old keys and loses what they opened — and no seeder can know it.
+  That backfill is idempotent (writes only missing rows), reversible (`down()` never widens), names
+  its keys as literals, and is tested in both directions. The rule above held for every backfill
+  until the per-action keys (2026-11-16), when deleting it would have left existing databases
+  unable to reach routes they used to; the kept file and its limits are in `database/RULES.md`.
+- **A second exception: a fold that moves data a shipped table held may ship one carry-over.**
+  When a column leaves a `create_*` for a table of its own (a person's role, once `users.role_id`,
+  now `role_user`), a database that ran the old create keeps the column and gets the new table
+  empty, and the code reads only the new table — no seeder can rebuild who held what. That
+  migration checks for the old column and is a no-op without it (a fresh install), copies only
+  missing rows, then drops the column; `down()` puts the column back and says what it cannot
+  restore. It is the only migration here that drops a column. The rule above held for every fold
+  until `role_user` (2026-11-16); the kept file and its limits are in `database/RULES.md`.
 - **Verify by rebuilding, and compare.** Dump the schema before folding, run `make fresh`, dump it again and diff the two. Identical, or the fold is not done — "the tests pass" does not show a column that moved or a default that changed.
 
 **A project that HAS launched keeps its own rule, next to this one.** This section states the
@@ -393,7 +421,8 @@ before publishing. Decided 2026-09-20 (lifeshifter-030); balancia itself has no 
 **A module arriving by back-port is where this rule gets tested.** The project it came from
 may have shipped and may reason about production data, cheap ALTERs and columns added after
 the fact. **That premise does not travel.** Fold its ALTERs into the creates, drop its
-backfills, and rewrite any prose that argues from a launch date the bootstrap does not have.
+backfills (all but the two exceptions above, which travel with the change they carry), and
+rewrite any prose that argues from a launch date the bootstrap does not have.
 
 ---
 

@@ -15,10 +15,10 @@ Before every **Edit** or **Write** on Vue/TS files under `app.balancia/src/`, a 
 | Tool | Hook |
 | --- | --- |
 | Claude Code | `.claude/hooks/pre-edit-rules.sh` → `cortex/hooks/inject-rules-context.py` |
-| Cursor | `.cursor/hooks/pre-edit-rules.sh` → same script |
+
+The Cursor hook (`.cursor/hooks/pre-edit-rules.sh`) and the folder rules in `.cursor/rules/celer-folder-*.mdc` are gone since Cursor was retired on 2026-12-02 (balancia-6): the owner no longer uses it, and the `.cursor/` mirror made every rule and command change twice.
 
 ## Agent obligations
 
 1. **Follow injected RULES.md content** — it takes priority over generic conventions when they conflict.
-2. **Folder-specific rules** in `.cursor/rules/celer-folder-*.mdc` also load when matching app.balancia files are open.
-3. On **Read** or planning (no Edit/Write yet), manually read `RULES.md` in the folder chain if not already injected.
+2. On **Read** or planning (no Edit/Write yet), manually read `RULES.md` in the folder chain if not already injected.

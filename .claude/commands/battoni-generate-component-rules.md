@@ -44,7 +44,7 @@ Before spending effort, classify the target:
 Only CREATE and UPDATE proceed.
 
 An **UPDATE** is a change to the unit, so it also bumps the unit (SemVer rules in
-`cortex/sync/SCHEMA.md`): a new entry on top of the sibling `CHANGELOG.md`, the RULES.md
+Cerebrus: `sync/SCHEMA.md`): a new entry on top of the sibling `CHANGELOG.md`, the RULES.md
 frontmatter `version` set to it, and — in balancia — `based-on` set to the same value. A CREATE
 starts at `1.0.0` (Step 7).
 
@@ -66,7 +66,7 @@ Do **not** write rules for:
 
 ## Step 6 — Write RULES.md (with frontmatter)
 
-Write the file inside the target folder. **Start with the metadata frontmatter** (`cortex/sync/SCHEMA.md`) — a RULES.md without it, or without the CHANGELOG of Step 7, is a blocking violation of the metadata gate (A.6) in `/battoni-review-vue-conventions`. Then the body, using this structure. Omit any section that has nothing meaningful to say — do not pad with filler.
+Write the file inside the target folder. **Start with the metadata frontmatter** (Cerebrus: `sync/SCHEMA.md`) — a RULES.md without it, or without the CHANGELOG of Step 7, is a blocking violation of the metadata gate (A.6) in `/battoni-review-vue-conventions`. Then the body, using this structure. Omit any section that has nothing meaningful to say — do not pad with filler.
 
 **Budget & content discipline:**
 
@@ -112,7 +112,7 @@ based-on: 1.0.0
 ```
 
 In balancia, `based-on` always equals `version`. In a derived project, a unit the project
-authored itself takes `origin: <project>` — `cortex/sync/SCHEMA.md` says what `based-on` records
+authored itself takes `origin: <project>` — Cerebrus: `sync/SCHEMA.md` says what `based-on` records
 there.
 
 ## Step 7 — Create the sibling CHANGELOG.md

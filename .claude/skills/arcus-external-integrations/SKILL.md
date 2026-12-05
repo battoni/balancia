@@ -119,6 +119,14 @@ public twin when a customer flow needs it) — never baked into the bundle. The 
 webhook secret never leave the server. Sandbox triggers live in config and are empty in
 `.env.example`.
 
+**A provider's env names carry the module's prefix, never the vendor's own.** `ANTHROPIC_API_KEY`,
+`ANTHROPIC_BASE_URL`, `OPENAI_API_KEY`, `GITHUB_TOKEN` are what the tools on a developer's machine
+read, so the shell exports them, and a shell variable beats `.env` and `phpunit.xml` (Laravel reads
+`$_SERVER` first; `force="true"` does not help). A child's AI module read `ANTHROPIC_BASE_URL`, and
+from a Claude Code shell its tests called the local proxy instead of the fake, and its dev server
+would have sent the real key there (2026-11-18). Name them `AI_ANTHROPIC_KEY`, `AI_BASE_URL`, after
+the module's other settings (`AI_DRIVER`).
+
 ## E-mail from a listener is synchronous and never fatal
 
 Transactional mail sent from a domain event is wrapped so the provider cannot fail the request that

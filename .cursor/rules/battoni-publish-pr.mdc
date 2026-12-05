@@ -32,6 +32,20 @@ git push -u origin HEAD
 
 If the push fails (e.g. no remote, auth issue), **stop** and report the error.
 
+## Step 3b — Sign off the pushed HEAD
+
+```bash
+make signoff
+```
+
+It runs `make pre-commit` on the commit just pushed and posts the green `signoff` status, the
+merge gate (advisory — a free account cannot enforce it on a private repo; GitHub CI is only a once-per-PR safety net; see
+Cerebrus: `sync/TESTING-STRATEGY.md`). It is slow (the full suite) — run it in the background and go
+on to Step 4. If it fails, report which step failed; the PR is still created, but it does not merge
+until a later `make signoff` passes. If it stops because `sanitize` changed files, commit them with
+`/battoni-commit`, push, and run it again. A project whose `Makefile` has no `signoff` target yet
+skips this step and says so in the report.
+
 ## Step 4 — Create (or update) the draft PR
 
 First write the description from Step 2 to a temp file so no quoting/escaping mangles a multi-line body:
@@ -102,6 +116,8 @@ Output:
 - Number of commits included
 - The reviewer requested (`battoni`)
 - The preview URL (`<slug>.preview.battoni.dev`)
+- The `make signoff` result (green, failed at which step, or skipped) — and that every later push to
+  this PR needs a new `make signoff` before it can merge
 - Reminder of the final manual step: review the PR one last time on GitHub, leave a `Reviewed 🏁` comment, then mark it **Ready for review**.
 
 ---

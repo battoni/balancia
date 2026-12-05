@@ -1,50 +1,59 @@
 #!/usr/bin/env python3
 """One worktree per session: its label, its ports and its environment's .env files.
 
-A worktree lives under `.claude/worktrees/<id>` of the main checkout. Everything here is derived
-from git and from the main checkout's folder name (the project), so the script carries no project
-literal and a synced copy works as it is:
+A worktree lives under `.claude/worktrees/<id>` of the main checkout. The layout is three literal
+names below (the API folder, the app folder, the project); the sync engine's word rewrite turns
+them into a derived project's own, so one file serves every layout. Everything else is derived
+from them: a site's prefix is its folder's first dot-label, the main API site is
+`<api prefix>.<project>.test`.
+What the rewrite cannot know, the source database, is read from the main API `.env`.
 
 - label: `<p><n>` for an ID `<project>-<n>` (`p` = the project's first letter), otherwise the
-  name lowercased to `[a-z0-9]` (spec R5).
+  name lowercased to `[a-z0-9]`.
 - ports: each project claims a block of 200 from 6000 in a file per machine (`WT_PORT_FILE`,
   default `~/.config/battoni/port-blocks.json`), under an `fcntl` lock. A feature `<n>` (n < 80)
   gets Vite `base + n` and e2e `base + 100 + n`; any other worktree the first slot from 80 to 99
-  that no other worktree's `.worktree.json` holds and `lsof` does not see listening (spec R6).
+  that no other worktree's `.worktree.json` holds and `lsof` does not see listening.
 - env files: the worktree's api and app `.env` are the main checkout's, line for line, with only
-  the environment's own origin keys changed; secrets are copied, never printed (spec R8).
+  the environment's own origin keys changed; secrets are copied, never printed.
 - new (`make wt-new ID=<id> [SLUG=<slug>] [BRANCH=<branch>]`): `git fetch`, then the worktree on
   `feature/<id>[-<slug>]` from origin/main (untracked), or on BRANCH (local, from origin, or new
-  from origin/main); refused when its label is another worktree's or `<project>_<label>` exists
+  from origin/main); refused when its label is another worktree's or `<source db>_<label>` exists
   with no record. Installed `vendor/`/`node_modules/` are cloned (`cp -c`, plain copy where
-  unsupported) and reconciled with `composer install`/`npm install`; `.worktree.json` is written
-  (spec R2, R10). An install that leaves `git status` dirty (a rewritten lockfile) is warned about,
-  since `down`/`discard`/`gc` refuse a dirty tree.
+  unsupported) and reconciled with `composer install`/`npm install --no-save` (neither writes a lockfile); `.worktree.json` is written,
+  and kept out of `git status` by the repo's shared `info/exclude` (`up` adds it there too), since
+  a derived project's `.gitignore` need not name it.
+  The main checkout's `qa.local.md` (the QA logins `/battoni-plan`'s `## QA` names) is copied in and
+  excluded the same way; without it, `new` says so.
+  An install that leaves `git status` dirty (a rewritten lockfile) is warned about, since
+  `down`/`discard`/`gc` refuse a dirty tree.
 - Node: every `npm` (install, `run dev`) runs under the Node the unit's nearest `.nvmrc` names (the
   unit's own, else one in a folder above it up to the worktree root), through `fnm exec --using`
   (`WT_FNM` overrides where fnm is; empty means none). Without fnm, the shell's `node` must have the
-  `.nvmrc` major, or the command is refused: npm 10 under Node 22 rewrote the app's npm 11 lockfile.
+  `.nvmrc` major, or the command is refused: npm 10 under Node 22 rewrites an npm 11 lockfile.
 - up (`make wt-up`, inside a worktree; adopts one made by hand): every check first, then the
-  work. The main api `.env` must be local (APP_ENV, DB_HOST, DB_DATABASE = the project, target
-  `<project>_<label>`, R14), have `SESSION_DOMAIN=.<project>.test` (R9), and `sudo -n -l` must
-  list a NOPASSWD rule for a valet path (else it prints the line to run once in a real terminal,
-  `/opt/homebrew/bin/valet trust`, R15); only then is `valet` (always by
-  that path) or `mysql` called. It claims the ports, writes the record, sets the main
-  `SESSION_DRIVER` back to `database` when an older wt-up left it on `cookie` (R9, C6), links and secures `api.<label>.<project>` (isolated to the
-  main API site's PHP) and `app.<label>.<project>`, copies the local DB into a new
-  `<project>_<label>` (kept on a rerun), writes both `.env` files (sessions in the main DB's
-  table, `SESSION_TABLE=<project>.sessions`, C6) and runs `migrate --force` (R4).
-- SQLite projects (`DB_CONNECTION=sqlite` in the main api `.env`, served by `php artisan serve`, no
-  Valet): `new`, `down`, `discard` and `gc` skip every MySQL step, and `up` refuses naming it.
-- app (`make wt-app`): `npm run dev` in the app (under its `.nvmrc` Node) with `E2E_PORT` exported; refused before `up` or
-  when its port listens, warns above 4 Vite servers across the blocks (R7).
-
+  work. The main api `.env` must be local (APP_ENV, DB_HOST, a plain DB_DATABASE: the source, the
+  target is `<source>_<label>`); a SESSION_DOMAIN that is set must be `.<project>.test` (unset, each
+  environment keeps its own login); and `sudo -n -l` must list a NOPASSWD rule for a valet path
+  (else it prints the line to run once in a real terminal, `/opt/homebrew/bin/valet trust`); only
+  then is `valet` (always by that path) or `mysql` called. It claims the ports, writes the record,
+  sets the main `SESSION_DRIVER` back to `database` when an older wt-up left it on `cookie`, links
+  and secures the worktree's API site (isolated to the main API site's PHP) and app site, copies
+  the local DB into a new `<source>_<label>` (kept on a rerun), writes both `.env` files (sessions
+  in the main DB's table, `SESSION_TABLE=<source>.sessions`) and runs `migrate --force`.
+- app (`make wt-app`): `npm run dev` in the app (under its `.nvmrc` Node) with `E2E_PORT` exported;
+  refused before `up` or when its port listens, warns above 4 Vite servers across the blocks.
 - down (`make wt-down ID=<id>`): after `git fetch`, refused naming the check unless the branch's PR is
-  merged (`gh`), `origin/main..<branch>` is empty, `git status` is clean, every ignored file is
-  regenerable (deps, builds, `.env*`, caches), no transcript whose records' `cwd` is in it changed in
-  30 min and its Vite port is quiet (R11, R14). Then it undoes what `up` left (Valet isolation,
-  certificate and link, by the trusted path; a link pointing elsewhere is left alone), drops
-  `<project>_<label>`, removes the worktree and deletes the branch.
+  merged (`gh`; a fork's PR from a branch of the same name is not the branch's), `origin/main..<branch>`
+  is empty or a PR merged into `main` has the branch's tip as its head (a squash or rebase merge),
+  `git status` is
+  clean (the record aside), every ignored file is
+  regenerable (deps, builds, `.env*`, caches, and the `qa.local.md` `new` copied in while it still
+  matches the main checkout's byte for byte), no transcript whose records' `cwd` is in it changed in
+  30 min and its Vite port is quiet. Then it undoes what `up` left (Valet isolation, certificate and
+  link, by the trusted path; a link pointing elsewhere is left alone), removes the worktree, drops
+  the database its record names (none without a record: a name derived from a hand-made folder may
+  be any database) and deletes the branch.
 - discard (`make wt-discard ID=<id> [CONFIRM=<id>]`): `down` for work that will not merge. The same
   checks, except the two that only mean "not merged" (a merged PR, nothing ahead of origin/main); an
   OPEN PR is refused (`close PR #<n> first`), and a dirty tree still is, since uncommitted work has no
@@ -54,14 +63,15 @@ literal and a synced copy works as it is:
   Local only: nothing is pushed, no remote branch is deleted, no PR is closed.
 - gc (`make wt-gc`): one fetch, then `down` on every non-main worktree that passes, record or not;
   the rest is listed as kept (with the failed check) or left behind (PR closed unmerged, or no
-  commit or session for 7 days), never torn down on its own (R12); a left-behind line names
+  commit or session for 7 days), never torn down on its own; a left-behind line names
   `make wt-discard ID=<id>`, the dry run.
-- port (`make e2e` exports it as `E2E_PORT` unless one is set): this checkout's e2e port. The main
-  checkout's is slot 0 of the project's block (`base + 100`, the block claimed on first use); a
-  worktree's is its record's, or the one `up` would give it when it has none (nothing written).
+- port (`make wt-port`; `make e2e` exports it as `E2E_PORT` unless one is set): this checkout's e2e
+  port. The main checkout's is slot 0 of the project's block (`base + 100`, the block claimed on
+  first use); a worktree's is its record's, or the one `up` would give it when it has none (nothing
+  written).
 
 Run `python3 scripts/worktree.py label <name>`, `… new <id>`, `… up`, `… app`, `… down <id>`,
-`… discard <id> [--confirm <id>]`, `… gc` or `… port`; tests: `make wt-test`.
+`… discard <id> [--confirm <id>]`, `… gc` or `… port`; tests: `make test-scripts`.
 """
 from __future__ import annotations
 
@@ -82,6 +92,16 @@ FEATURE_SLOTS = 80
 OTHER_SLOTS = range(80, 100)
 E2E_OFFSET = 100
 RECORD = '.worktree.json'
+# The QA notes (`## QA` → Logins reads the usernames here): local only, copied into each new worktree.
+QA_NOTES = 'qa.local.md'
+
+# The layout. Literal on purpose: the sync engine rewrites these three names for a derived project.
+API_DIR = 'api.balancia'
+APP_DIR = 'app.balancia'
+PROJECT = 'balancia'
+API_SITE = API_DIR.split('.')[0]
+APP_SITE = APP_DIR.split('.')[0]
+DOMAIN = f'{PROJECT}.test'
 
 
 class WtError(Exception):
@@ -110,19 +130,6 @@ def git_out(cwd: Path, *args: str, strip: bool = True) -> str:
     if result.returncode != 0:
         raise WtError(f'git {" ".join(args)} failed in {cwd}: {result.stderr.strip()}')
     return result.stdout.strip() if strip else result.stdout
-
-
-def project_name(main: Path) -> str:
-    """The project's name: `PROJECT` in the main checkout's `.cortex-sync.conf`, else its folder name.
-
-    The folder can outlive a rename (rnc became balancia while the checkout stayed in `rnc/`), and
-    the name picks the `api.<project>` folder, the database prefix and the port block."""
-    try:
-        conf = (main / '.cortex-sync.conf').read_text()
-    except OSError:
-        return main.name
-    match = re.search(r'^PROJECT=([A-Za-z0-9._-]+)\s*$', conf, re.MULTILINE)
-    return match.group(1) if match else main.name
 
 
 def main_checkout(path: Path) -> Path:
@@ -194,9 +201,8 @@ def allocate_ports(wt: Path) -> dict:
     """Base, slot, Vite and e2e ports for the worktree at `wt` (its own record's slot is kept)."""
     wt = wt.resolve()
     main = main_checkout(wt)
-    project = project_name(main)
     wt_id = wt.name
-    base = claim_block(project, port_file())
+    base = claim_block(PROJECT, port_file())
 
     own = read_record(wt) or {}
     own_slot = (own.get('ports') or {}).get('slot')
@@ -212,7 +218,7 @@ def allocate_ports(wt: Path) -> dict:
         if isinstance(slot, int):
             taken[slot] = record.get('id') or path.name
 
-    n = feature_number(wt_id, project)
+    n = feature_number(wt_id, PROJECT)
     if n is not None:
         if n >= FEATURE_SLOTS:
             raise WtError(
@@ -241,7 +247,7 @@ def e2e_port(cwd: Path) -> int:
     main = main_checkout(cwd)
     here = Path(git_out(cwd, 'rev-parse', '--show-toplevel')).resolve()
     if here == main:
-        return claim_block(project_name(main), port_file()) + E2E_OFFSET
+        return claim_block(PROJECT, port_file()) + E2E_OFFSET
     e2e = ((read_record(here) or {}).get('ports') or {}).get('e2e')
     if isinstance(e2e, int):
         return e2e
@@ -253,15 +259,19 @@ def e2e_port(cwd: Path) -> int:
 LINE_RE = re.compile(r'^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)(\s*=)(.*?)(\r?\n)?$', re.DOTALL)
 
 
-def env_changes(project: str, lbl: str, port: int) -> tuple[dict[str, str], dict[str, str]]:
-    domain = f'{project}.test'
-    api_host = f'api.{lbl}.{domain}'
-    app_host = f'app.{lbl}.{domain}'
+def site_host(kind: str, lbl: str) -> str:
+    """A worktree site's host: `<prefix>.<label>.<project>.test`, the prefix its folder's first dot-label."""
+    return f'{API_SITE if kind == "api" else APP_SITE}.{lbl}.{DOMAIN}'
+
+
+def env_changes(lbl: str, port: int, database: str) -> tuple[dict[str, str], dict[str, str]]:
+    api_host = site_host('api', lbl)
+    app_host = site_host('app', lbl)
     app_origin = f'https://{app_host}:{port}'
     api = {
         'APP_URL': f'https://{api_host}',
         'FRONTEND_URL': app_origin,
-        'DB_DATABASE': f'{project}_{lbl}',
+        'DB_DATABASE': database,
         'CORS_ALLOWED_ORIGINS': app_origin,
         'SANCTUM_STATEFUL_DOMAINS': f'{app_host}:{port}',
         'CORS_ALLOWED_ORIGINS_PATTERNS': '',
@@ -304,22 +314,28 @@ def rewrite_env(text: str, changes: dict[str, str]) -> str:
     return ''.join(out)
 
 
-def session_changes(main: Path, project: str) -> dict[str, str]:
-    """C6: every environment keeps its sessions in the main database's table, so one login holds.
+def main_api_env(main: Path) -> Path:
+    return main / API_DIR / '.env'
+
+
+def session_changes(main: Path) -> dict[str, str]:
+    """Every environment keeps its sessions in the main database's table, so one login holds.
 
     The API starts its session in the `api` group with no queued-cookie middleware, so the
     `cookie` driver never sends its data cookie (login 200, then 401); a shared `database`
     table needs no code change, and every DB copy lives on the same local MySQL.
     """
-    path = main / f'api.{project}' / '.env'
-    table = (read_env(path).get('SESSION_TABLE') if path.is_file() else '') or 'sessions'
-    return {'SESSION_DRIVER': 'database', 'SESSION_TABLE': table if '.' in table else f'{project}.{table}'}
+    path = main_api_env(main)
+    env = read_env(path) if path.is_file() else {}
+    table = env.get('SESSION_TABLE') or 'sessions'
+    source = env.get('DB_DATABASE')
+    return {'SESSION_DRIVER': 'database', 'SESSION_TABLE': table if '.' in table or not source else f'{source}.{table}'}
 
 
-def write_env_files(main: Path, wt: Path, project: str, lbl: str, port: int) -> None:
-    api_changes, app_changes = env_changes(project, lbl, port)
-    api_changes.update(session_changes(main, project))
-    for unit, changes in ((f'api.{project}', api_changes), (f'app.{project}', app_changes)):
+def write_env_files(main: Path, wt: Path, lbl: str, port: int, database: str) -> None:
+    api_changes, app_changes = env_changes(lbl, port, database)
+    api_changes.update(session_changes(main))
+    for unit, changes in ((API_DIR, api_changes), (APP_DIR, app_changes)):
         source = main / unit / '.env'
         if not source.is_file():
             raise WtError(f'{unit}/.env is missing in the main checkout ({main})')
@@ -348,31 +364,35 @@ def read_env(path: Path) -> dict[str, str]:
     return values
 
 
-def is_sqlite(env: dict[str, str]) -> bool:
-    """A project on SQLite (`php artisan serve`): no MySQL database to check, copy or drop, and no Valet."""
-    return env.get('DB_CONNECTION') == 'sqlite'
+DB_NAME_RE = re.compile(r'[A-Za-z0-9_]+')
 
 
-def local_db(main: Path, project: str, target: str) -> dict[str, str] | None:
-    """The main checkout's DB settings once they name a local database (R14), else a refusal.
+def local_db(main: Path) -> dict[str, str] | None:
+    """The main checkout's DB settings once they name a local database, else a refusal.
 
+    The source database is the one its DB_DATABASE names, never assumed to be the project's name.
     None when the main checkout has no api `.env` yet (nothing to read or copy from).
     """
-    path = main / f'api.{project}' / '.env'
+    path = main_api_env(main)
     if not path.is_file():
         return None
     env = read_env(path)
     if env.get('APP_ENV') != 'local':
-        raise WtError(f'api.{project}/.env in the main checkout is not APP_ENV=local; refusing to touch its database')
-    if is_sqlite(env):
-        return env
+        raise WtError(f'{API_DIR}/.env in the main checkout is not APP_ENV=local; refusing to touch its database')
     if env.get('DB_HOST', '') not in LOCAL_HOSTS:
-        raise WtError(f'api.{project}/.env in the main checkout has a DB_HOST that is not local; refusing')
-    if env.get('DB_DATABASE') != project:
-        raise WtError(f'api.{project}/.env in the main checkout has a DB_DATABASE that is not {project}; refusing')
-    if not re.fullmatch(rf'{re.escape(project)}_[a-z0-9]+', target):
-        raise WtError(f'"{target}" is not a worktree database name ({project}_<label>)')
+        raise WtError(f'{API_DIR}/.env in the main checkout has a DB_HOST that is not local; refusing')
+    if not DB_NAME_RE.fullmatch(env.get('DB_DATABASE', '')):
+        raise WtError(f'{API_DIR}/.env in the main checkout has no plain DB_DATABASE (letters, digits, "_"); refusing')
     return env
+
+
+def worktree_database(env: dict[str, str], lbl: str, recorded: str | None = None) -> str:
+    """The worktree's database: `<source>_<label>`, or the record's once it has that shape."""
+    source = env['DB_DATABASE']
+    target = recorded or f'{source}_{lbl}'
+    if not re.fullmatch(rf'{re.escape(source)}_[a-z0-9]+', target):
+        raise WtError(f'"{target}" is not a worktree database name ({source}_<label>)')
+    return target
 
 
 def mysql_args(tool: str, env: dict[str, str]) -> list[str]:
@@ -405,8 +425,11 @@ def database_exists(env: dict[str, str], name: str) -> bool:
 
 ID_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
 SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+# Both read the committed lockfile and never write it: `composer install` by design, npm through
+# `--no-save`. Without it an npm older than the one that wrote the lockfile rewrites it (npm 10
+# under Node 22 stripped the `libc` fields npm 11 wrote, codelumen's Linux CI binaries among them).
 DEPS = (('vendor', 'composer.json', ['composer', 'install', '--no-interaction', '--no-progress']),
-        ('node_modules', 'package.json', ['npm', 'install', '--no-audit', '--no-fund']))
+        ('node_modules', 'package.json', ['npm', 'install', '--no-save', '--no-audit', '--no-fund']))
 
 
 def ref_exists(repo: Path, ref: str) -> bool:
@@ -417,7 +440,6 @@ def ref_exists(repo: Path, ref: str) -> bool:
 
 def label_holder(main: Path, lbl: str, skip: Path | None = None) -> str | None:
     """The worktree whose record (or, without one, whose folder name) already has this label."""
-    project = project_name(main)
     for path in worktree_paths(main):
         if path == main or path == skip:
             continue
@@ -427,24 +449,35 @@ def label_holder(main: Path, lbl: str, skip: Path | None = None) -> str | None:
                 return record.get('id') or path.name
             continue
         try:
-            if label(path.name, project) == lbl:
+            if label(path.name, PROJECT) == lbl:
                 return path.name
         except WtError:
             continue
     return None
 
 
-def exclude_worktrees(main: Path) -> None:
-    """Keep `.claude/worktrees/` out of the main checkout's `git status` (local exclude, untracked)."""
-    if subprocess.run(['git', 'check-ignore', '-q', '.claude/worktrees/x'], cwd=main).returncode == 0:
+LOCAL_EXCLUDES = (
+    ('.claude/worktrees/x', '/.claude/worktrees/'), (RECORD, f'/{RECORD}'), (QA_NOTES, f'/{QA_NOTES}'),
+)
+
+
+def exclude_local(repo: Path) -> None:
+    """Keep `.claude/worktrees/` and the record out of `git status`, in the repo's shared `info/exclude`.
+
+    The common dir's exclude reaches every worktree of the repo, whatever its `.gitignore` says (a
+    derived project's merges that file), so a record never makes `down`/`discard`/`gc` see a dirty tree.
+    """
+    missing = [line for probe, line in LOCAL_EXCLUDES
+               if subprocess.run(['git', 'check-ignore', '-q', '--no-index', probe], cwd=repo).returncode != 0]
+    if not missing:
         return
-    common = Path(git_out(main, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
+    common = Path(git_out(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
     exclude = common / 'info' / 'exclude'
     exclude.parent.mkdir(parents=True, exist_ok=True)
     text = exclude.read_text() if exclude.exists() else ''
     if text and not text.endswith('\n'):
         text += '\n'
-    exclude.write_text(text + '/.claude/worktrees/\n')
+    exclude.write_text(text + ''.join(f'{line}\n' for line in missing))
 
 
 def clone_dir(source: Path, target: Path) -> None:
@@ -523,22 +556,21 @@ def new_worktree(cwd: Path, wt_id: str, branch: str | None = None, slug: str | N
     if slug is not None and not SLUG_RE.fullmatch(slug):
         raise WtError(f'"{slug}" is not a kebab-case slug')
     main = main_checkout(cwd)
-    project = project_name(main)
-    lbl = label(wt_id, project)
+    lbl = label(wt_id, PROJECT)
     wt = main / '.claude' / 'worktrees' / wt_id
     if wt.exists():
         raise WtError(f'{wt} already exists; work in it, or tear it down first')
     holder = label_holder(main, lbl)
     if holder is not None:
         raise WtError(f'the label {lbl} is already the worktree {holder}\'s; pick another ID')
-    database = f'{project}_{lbl}'
-    env = local_db(main, project, database)
+    env = local_db(main)
+    database = None
     if env is None:
-        print(f'api.{project}/.env is missing in the main checkout; skipped the {database} check')
-    elif is_sqlite(env):
-        print(f'api.{project} runs on SQLite; there is no {database} database to check')
-    elif database_exists(env, database):
-        raise WtError(f'the database {database} exists with no worktree recording it; drop it or pick another ID')
+        print(f'{API_DIR}/.env is missing in the main checkout; skipped the database check')
+    else:
+        database = worktree_database(env, lbl)
+        if database_exists(env, database):
+            raise WtError(f'the database {database} exists with no worktree recording it; drop it or pick another ID')
 
     branch = branch or (f'feature/{wt_id}-{slug}' if slug else f'feature/{wt_id}')
     if subprocess.run(['git', 'check-ref-format', '--branch', branch], cwd=main, capture_output=True).returncode != 0:
@@ -552,20 +584,24 @@ def new_worktree(cwd: Path, wt_id: str, branch: str | None = None, slug: str | N
         add = ['worktree', 'add', '--track', '-b', branch, str(wt), f'origin/{branch}']
     else:
         add = ['worktree', 'add', '--no-track', '-b', branch, str(wt), 'origin/main']
-    exclude_worktrees(main)
+    exclude_local(main)
     git_out(main, *add)
     print(f'created {wt.relative_to(main)} on {branch}')
 
-    domain = f'{project}.test'
     record = {
         'id': wt_id,
         'label': lbl,
         'branch': branch,
-        'hosts': {'api': f'api.{lbl}.{domain}', 'app': f'app.{lbl}.{domain}'},
-        'database': database,
+        'hosts': {'api': site_host('api', lbl), 'app': site_host('app', lbl)},
+        **({'database': database} if database else {}),
         'created_at': datetime.now().astimezone().isoformat(timespec='seconds'),
     }
     (wt / RECORD).write_text(json.dumps(record, indent=2) + '\n')
+    if (main / QA_NOTES).is_file():
+        shutil.copy2(main / QA_NOTES, wt / QA_NOTES)
+        print(f'copied {QA_NOTES}')
+    else:
+        print(f'no {QA_NOTES} in the main checkout: the QA rounds will have no logins to read')
 
     for unit, command in clone_deps(main, wt):
         argv = under_node(command, unit, wt)
@@ -579,9 +615,7 @@ def new_worktree(cwd: Path, wt_id: str, branch: str | None = None, slug: str | N
     if dirty:
         print(f'warning: the installs left the worktree dirty ({", ".join(dirty[:3])}); '
               f'`make wt-down`/`make wt-discard` refuse it until that is committed or restored')
-    serve = ('use the project\'s own make targets to serve it (SQLite: no `wt-up`)' if env is not None and is_sqlite(env)
-             else 'serve it with `make wt-up` from inside it')
-    print(f'ready: {wt} (label {lbl}); {serve}')
+    print(f'ready: {wt} (label {lbl}); serve it with `make wt-up` from inside it')
     return wt
 
 
@@ -638,10 +672,10 @@ def isolated_php(conf: Path) -> str | None:
     return re.sub(r'(?:php@?)?([0-9])\.?([0-9])', r'php@\1.\2', match.group(1), flags=re.I)
 
 
-def isolate_like_main(valet: str, project: str, site: str, folder: Path) -> None:
+def isolate_like_main(valet: str, site: str, folder: Path) -> None:
     """The worktree's API runs on the PHP the main API site is isolated to (`valet isolate`)."""
     nginx = valet_home() / 'Nginx'
-    php = isolated_php(nginx / f'api.{project}.test')
+    php = isolated_php(nginx / f'{API_SITE}.{DOMAIN}')
     if php is None or isolated_php(nginx / f'{site}.test') == php:
         return
     run([valet, 'isolate', php, f'--site={site}'], cwd=folder)
@@ -657,19 +691,20 @@ def run(argv: list[str], cwd: Path, env: dict[str, str] | None = None, what: str
 
 
 SESSION_DRIVERS = ('database', 'cookie')
+UNSET = ('', 'null')
 
 
-def share_session(main: Path, project: str) -> None:
-    """R9, C6: the main api .env keeps its sessions in the database, the table every environment reads.
+def share_session(main: Path) -> None:
+    """The main api .env keeps its sessions in the database, the table every environment reads.
 
     `cookie` is what an older wt-up wrote there (it broke the login), so it goes back to `database`.
     """
-    path = main / f'api.{project}' / '.env'
+    path = main_api_env(main)
     if read_env(path).get('SESSION_DRIVER') != 'cookie':
         return
     text = path.read_bytes().decode('utf-8')
     path.write_bytes(rewrite_env(text, {'SESSION_DRIVER': 'database'}).encode('utf-8'))
-    print(f'set SESSION_DRIVER=database in the main api.{project}/.env: log in once more, then every environment shares it')
+    print(f'set SESSION_DRIVER=database in the main {API_DIR}/.env: log in once more, then every environment shares it')
 
 
 def serve(valet: str, name: str, folder: Path) -> None:
@@ -703,54 +738,56 @@ def copy_database(env: dict[str, str], source: str, target: str) -> bool:
 
 def up_worktree(cwd: Path) -> dict:
     main, wt = worktree_root(cwd)
-    project = project_name(main)
     record = read_record(wt) or {}
-    lbl = record.get('label') or label(wt.name, project)
-    database = record.get('database') or f'{project}_{lbl}'
+    lbl = record.get('label') or label(wt.name, PROJECT)
 
-    # Every check first (R14, R15, R9): nothing calls valet or mysql before they all pass.
-    env_path = main / f'api.{project}' / '.env'
-    if not env_path.is_file():
-        raise WtError(f'api.{project}/.env is missing in the main checkout ({main})')
-    env = local_db(main, project, database)
-    if is_sqlite(env):
-        raise WtError(f'api.{project} runs on SQLite (`php artisan serve`): `up` serves through Valet and copies a '
-                      f'MySQL database, so it does not apply; serve the worktree with the project\'s own make targets')
+    # Every check first: nothing calls valet or mysql before they all pass.
+    if not main_api_env(main).is_file():
+        raise WtError(f'{API_DIR}/.env is missing in the main checkout ({main})')
+    env = local_db(main)
+    database = worktree_database(env, lbl, record.get('database'))
     holder = label_holder(main, lbl, skip=wt)
     if holder is not None:
         raise WtError(f'the label {lbl} is already the worktree {holder}\'s')
-    domain = f'{project}.test'
-    if env.get('SESSION_DOMAIN') != f'.{domain}':
-        raise WtError(f'the main api.{project}/.env needs SESSION_DOMAIN=.{domain} so one login reaches every environment')
+    session_domain = env.get('SESSION_DOMAIN', '')
+    shared_login = session_domain not in UNSET
+    if shared_login and session_domain != f'.{DOMAIN}':
+        raise WtError(f'the main {API_DIR}/.env has SESSION_DOMAIN={session_domain}: set SESSION_DOMAIN=.{DOMAIN} '
+                      f'so one login reaches every environment, or leave it unset')
     if (env.get('SESSION_DRIVER') or 'database') not in SESSION_DRIVERS:
-        raise WtError(f'the main api.{project}/.env needs SESSION_DRIVER=database: every environment reads its sessions table')
+        raise WtError(f'the main {API_DIR}/.env needs SESSION_DRIVER=database: every environment reads its sessions table')
     valet = valet_trusted()
 
     ports = allocate_ports(wt)
+    exclude_local(wt)
     record = {
         'id': record.get('id') or wt.name,
         'label': lbl,
         'branch': git_out(wt, 'branch', '--show-current'),
-        'hosts': {'api': f'api.{lbl}.{domain}', 'app': f'app.{lbl}.{domain}'},
+        'hosts': {'api': site_host('api', lbl), 'app': site_host('app', lbl)},
         'ports': ports,
         'database': database,
         'created_at': record.get('created_at') or datetime.now().astimezone().isoformat(timespec='seconds'),
     }
     (wt / RECORD).write_text(json.dumps(record, indent=2) + '\n')
 
-    share_session(main, project)
-    serve(valet, f'api.{lbl}.{project}', wt / f'api.{project}')
-    isolate_like_main(valet, project, f'api.{lbl}.{project}', wt / f'api.{project}')
-    serve(valet, f'app.{lbl}.{project}', wt / f'app.{project}' / 'dist')
-    if copy_database(env, project, database):
-        print(f'copied the local {project} database into {database}')
+    share_session(main)
+    api_site, app_site = f'{API_SITE}.{lbl}.{PROJECT}', f'{APP_SITE}.{lbl}.{PROJECT}'
+    serve(valet, api_site, wt / API_DIR)
+    isolate_like_main(valet, api_site, wt / API_DIR)
+    serve(valet, app_site, wt / APP_DIR / 'dist')
+    source = env['DB_DATABASE']
+    if copy_database(env, source, database):
+        print(f'copied the local {source} database into {database}')
     else:
         print(f'kept the existing {database}')
-    write_env_files(main, wt, project, lbl, ports['vite'])
-    run(['php', 'artisan', 'migrate', '--force'], cwd=wt / f'api.{project}')
+    write_env_files(main, wt, lbl, ports['vite'], database)
+    run(['php', 'artisan', 'migrate', '--force'], cwd=wt / API_DIR)
+    if not shared_login:
+        print(f'SESSION_DOMAIN is not set in the main {API_DIR}/.env, so this environment keeps its own login '
+              f'(set SESSION_DOMAIN=.{DOMAIN} to share one)')
     print(f'up: https://{record["hosts"]["app"]}:{ports["vite"]} (API https://{record["hosts"]["api"]}); '
-          f'start the app with `make wt-app`, then open it once as '
-          f'https://{record["hosts"]["app"]}:{ports["vite"]}/?qa-session=1 to pick up the login (C6)')
+          f'start the app with `make wt-app`')
     return record
 
 
@@ -776,10 +813,9 @@ def vite_servers() -> int:
 
 
 def run_app(cwd: Path) -> int:
-    main, wt = worktree_root(cwd)
-    project = project_name(main)
+    _main, wt = worktree_root(cwd)
     ports = (read_record(wt) or {}).get('ports') or {}
-    app = wt / f'app.{project}'
+    app = wt / APP_DIR
     if not isinstance(ports.get('vite'), int) or not (app / '.env').is_file():
         raise WtError('this worktree has no environment yet; run `make wt-up` first')
     if is_listening(ports['vite']):
@@ -803,7 +839,7 @@ QUIET_MINUTES = 30
 IDLE_DAYS = 7
 # Ignored files `down` may delete with the worktree: rebuilt by an install, a build or the app itself.
 REGEN_DIRS = {'vendor', 'node_modules', 'dist', '__pycache__', '.phpunit.cache', '.pytest_cache', '.vite',
-              'test-results', 'playwright-report', 'coverage'}
+              'test-results', 'playwright-report', 'coverage', '.astro'}
 REGEN_FILES = {RECORD, '.phpunit.result.cache', '.eslintcache', '.DS_Store', 'components.d.ts', 'auto-imports.d.ts'}
 REGEN_PATHS = (('storage', 'framework'), ('storage', 'logs'), ('bootstrap', 'cache'), ('.claude', 'scheduled_tasks.lock'))
 
@@ -861,8 +897,14 @@ def last_session(wt: Path, since: float) -> float | None:
 
 
 def pull_requests(main: Path, branch: str) -> list[dict]:
-    """The branch's PRs on GitHub (`gh`, read-only): number, state (OPEN/CLOSED/MERGED), mergedAt."""
-    argv = ['gh', 'pr', 'list', '--head', branch, '--state', 'all', '--json', 'number,state,mergedAt']
+    """The branch's PRs on GitHub (`gh`, read-only): number, state (OPEN/CLOSED/MERGED), mergedAt, headRefOid,
+    baseRefName.
+
+    `--head` matches the branch name in any repository, so a fork's PR from a branch of the same name
+    comes back too; those (`isCrossRepository`) are dropped: their merge says nothing about ours.
+    """
+    argv = ['gh', 'pr', 'list', '--head', branch, '--state', 'all', '--json',
+            'number,state,mergedAt,headRefOid,baseRefName,isCrossRepository']
     try:
         result = subprocess.run(argv, cwd=main, capture_output=True, text=True)
     except FileNotFoundError:
@@ -873,7 +915,9 @@ def pull_requests(main: Path, branch: str) -> list[dict]:
         prs = json.loads(result.stdout or '[]')
     except ValueError:
         raise WtError('gh pr list answered something that is not JSON') from None
-    return prs if isinstance(prs, list) else []
+    if not isinstance(prs, list):
+        return []
+    return [pr for pr in prs if isinstance(pr, dict) and not pr.get('isCrossRepository')]
 
 
 def find_worktree(main: Path, wt_id: str) -> Path:
@@ -893,11 +937,11 @@ class Teardown:
 
     def __init__(self, main: Path, wt: Path) -> None:
         self.main, self.wt = main, wt
-        self.project = project_name(main)
         record = read_record(wt) or {}
         self.id = record.get('id') or wt.name
-        self.label = record.get('label') or label(wt.name, self.project)
-        self.database = record.get('database') or f'{self.project}_{self.label}'
+        self.label = record.get('label') or label(wt.name, PROJECT)
+        self.recorded_database = record.get('database')
+        self.database: str | None = None
         self.vite = (record.get('ports') or {}).get('vite')
         self.branch = ''
         self.env: dict[str, str] = {}
@@ -905,6 +949,16 @@ class Teardown:
         self.valet_steps: list[list[str]] = []
         self.skipped: list[str] = []
         self.prs: list[dict] | None = None
+
+    def copied_qa_notes(self, rel: str) -> bool:
+        """The QA notes `new` copied in, unchanged: the main checkout still has them, so nothing is lost.
+
+        An edited copy is not: it may hold logins the main checkout's file does not.
+        """
+        if rel != QA_NOTES:
+            return False
+        main, copy = self.main / QA_NOTES, self.wt / QA_NOTES
+        return main.is_file() and copy.is_file() and main.read_bytes() == copy.read_bytes()
 
     def blocker(self, discard: bool = False) -> str | None:
         """The first R11 check that fails, named, or None when the worktree may go.
@@ -914,13 +968,17 @@ class Teardown:
         """
         holder = label_holder(self.main, self.label, skip=self.wt)
         if holder is not None:
-            return f'its label {self.label} is also {holder}\'s, so {self.database} may be that worktree\'s database'
+            return f'its label {self.label} is also {holder}\'s, so its database may be that worktree\'s'
         try:
-            env = local_db(self.main, self.project, self.database)
+            env = local_db(self.main)
+            # Only a database the record names is ever dropped: one derived from a hand-made folder's
+            # name (`test` -> `<source>_test`) may be anything.
+            if env is not None and self.recorded_database:
+                self.database = worktree_database(env, self.label, self.recorded_database)
         except WtError as error:
             return str(error)
         if env is None:
-            return f'api.{self.project}/.env is missing in the main checkout, so its database cannot be checked local'
+            return f'{API_DIR}/.env is missing in the main checkout, so its database cannot be checked local'
         self.env = env
         self.branch = git_out(self.wt, 'branch', '--show-current')
         if not self.branch:
@@ -939,14 +997,21 @@ class Teardown:
             if not merged:
                 return f'no merged PR for {self.branch} (gh pr list --head {self.branch} --state merged)'
             ahead = git_out(self.main, 'rev-list', '--count', f'origin/main..refs/heads/{self.branch}')
-            if ahead != '0':
+            # A squash or rebase merge leaves the branch's own commits out of origin/main: a PR merged
+            # into main whose head is the branch's tip stands for them (a commit after it still counts as
+            # ahead; a stacked PR merged into another branch never reached main).
+            tip = git_out(self.main, 'rev-parse', f'refs/heads/{self.branch}')
+            if ahead != '0' and not any(pr.get('headRefOid') == tip and pr.get('baseRefName') == 'main'
+                                        for pr in merged):
                 return f'{self.branch} has {ahead} commit(s) not in origin/main (git rev-list origin/main..{self.branch})'
         status = git_out(self.wt, 'status', '--porcelain', '-z', '--ignored=matching', strip=False)
         entries = [entry for entry in status.split('\0') if entry]
-        dirty = [entry[3:] for entry in entries if not entry.startswith('!! ')]
+        # The record is the script's own: a worktree made before the exclude existed still shows it.
+        dirty = [entry[3:] for entry in entries if not entry.startswith('!! ') and entry != f'?? {RECORD}']
         if dirty:
             return f'git status --porcelain is not empty ({dirty[0]}{" …" if len(dirty) > 1 else ""})'
-        kept = [entry[3:] for entry in entries if entry.startswith('!! ') and not regenerable(entry[3:])]
+        kept = [entry[3:] for entry in entries if entry.startswith('!! ') and not regenerable(entry[3:])
+                and not self.copied_qa_notes(entry[3:])]
         if kept:
             return f'ignored file(s) outside the regenerable set would be lost: {", ".join(kept[:3])}'
         session = last_session(self.wt, datetime.now().timestamp() - QUIET_MINUTES * 60)
@@ -966,7 +1031,7 @@ class Teardown:
     def plan_valet(self) -> None:
         """Undo for each site only what `wt-up` left: isolation, certificate, link (one pointing elsewhere is not ours)."""
         home = valet_home()
-        for name in (f'api.{self.label}.{self.project}', f'app.{self.label}.{self.project}'):
+        for name in (f'{API_SITE}.{self.label}.{PROJECT}', f'{APP_SITE}.{self.label}.{PROJECT}'):
             link = home / 'Sites' / name
             if link.is_symlink() and not inside(os.path.realpath(link), self.wt):
                 self.skipped.append(name)
@@ -978,19 +1043,20 @@ class Teardown:
             if link.is_symlink():
                 self.valet_steps.append(['unlink', name])
 
-    def what(self) -> str:
-        """What `run` removed besides the worktree and its branch, for the closing line."""
-        return '' if is_sqlite(self.env) else f'Valet sites, {self.database},'
-
     def run(self) -> None:
         for name in self.skipped:
             print(f'left the Valet site {name} alone: it links outside this worktree')
         for step in self.valet_steps:
             run([self.valet, *step], cwd=self.main)
-        if not is_sqlite(self.env):
+        # The worktree first: when its removal fails, it stays whole, database included. A record
+        # made before the exclude existed is untracked, and `worktree remove` refuses untracked files.
+        exclude_local(self.main)
+        git_out(self.main, 'worktree', 'remove', str(self.wt))
+        if self.database:
             run(mysql_args('mysql', self.env) + ['-e', f'DROP DATABASE IF EXISTS `{self.database}`'],
                 cwd=self.main, env=mysql_env(self.env), what=f'DROP DATABASE {self.database}')
-        git_out(self.main, 'worktree', 'remove', str(self.wt))
+        else:
+            print(f'{self.id}: no record names a database, so none was dropped')
         # -D, not -d: `down` just showed the branch in origin/main (the local main may lag behind it);
         # `discard` printed the line that restores it.
         git_out(self.main, 'branch', '-D', self.branch)
@@ -1017,7 +1083,7 @@ def down_worktree(cwd: Path, wt_id: str) -> None:
     if reason is not None:
         raise WtError(f'{teardown.id} stays: {reason}')
     teardown.run()
-    print(f'torn down: {teardown.id} ({teardown.what()} the worktree and {teardown.branch})')
+    print(f'torn down: {teardown.id} (Valet sites, {teardown.database or "no database"}, the worktree and {teardown.branch})')
 
 
 def discard_worktree(cwd: Path, wt_id: str, confirm: str | None) -> None:
@@ -1037,8 +1103,8 @@ def discard_worktree(cwd: Path, wt_id: str, confirm: str | None) -> None:
             print(f'  leave the Valet site {name} alone (it links outside this worktree)')
         for step in teardown.valet_steps:
             print(f'  valet {" ".join(step)}')
-        if not is_sqlite(teardown.env):
-            print(f'  DROP DATABASE {teardown.database}')
+        print(f'  DROP DATABASE {teardown.database}' if teardown.database
+              else '  no database (no record names one; none is dropped)')
         print(f'  the worktree folder {wt}')
         print(f'  the local branch {teardown.branch} (at {tip})')
         print('to discard it, run:')
@@ -1046,7 +1112,7 @@ def discard_worktree(cwd: Path, wt_id: str, confirm: str | None) -> None:
         return
     print(f'{teardown.branch} was at {tip}; restore it with: git branch {teardown.branch} {tip}')
     teardown.run()
-    print(f'discarded: {teardown.id} ({teardown.what()} the worktree and {teardown.branch})')
+    print(f'discarded: {teardown.id} (Valet sites, {teardown.database or "no database"}, the worktree and {teardown.branch})')
 
 
 def left_behind(wt: Path, prs: list[dict] | None) -> str | None:
@@ -1124,7 +1190,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == 'label':
-            print(label(args.name, main_checkout(Path.cwd()).name))
+            print(label(args.name, PROJECT))
         elif args.command == 'new':
             new_worktree(Path.cwd(), args.id, args.branch or None, args.slug or None)
         elif args.command == 'up':

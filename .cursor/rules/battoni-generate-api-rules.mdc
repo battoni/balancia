@@ -75,7 +75,7 @@ Do **not** write rules for:
 ## Step 6 — Write RULES.md (with frontmatter)
 
 Write the file inside the target folder. **Start with metadata frontmatter** (see
-`cortex/sync/SCHEMA.md`), then the body. Omit empty sections.
+Cerebrus: `sync/SCHEMA.md`), then the body. Omit empty sections.
 
 **Budget & content discipline:** target **≤ ~600 words / ~4 KB** per file so the parent chain
 still fits when injected. **Document the durable contract, not the investigation** — what the
@@ -126,4 +126,4 @@ This file is the canonical source for the unit's version (RULES.md frontmatter m
 ```
 
 The two files are born together and stay version-aligned. SemVer bump rules in
-`cortex/sync/SCHEMA.md`.
+Cerebrus: `sync/SCHEMA.md`.
