@@ -36,6 +36,11 @@ import { loadConfigFromFile } from 'vite';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENV = { command: 'build', mode: 'production' };
 
+// This script only READS the resolved aliases; it builds nothing. `vite.config.ts` refuses a production
+// config without VITE_ROOT_DOMAIN (buildEnv.ts), and CI has no .env, so the load threw before it got to the
+// aliases. A placeholder here, only when the caller named none, keeps that guard intact for the real build.
+process.env.VITE_ROOT_DOMAIN ||= 'localhost';
+
 // Only `@Name` aliases are the contract. A regex `find` is an internal test stub, and a
 // trailing `/*` is the same alias in its wildcard spelling.
 const isContractAlias = (name) => typeof name === 'string' && /^@[A-Z]/.test(name);
