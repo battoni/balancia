@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect RULES.md chain for a app.balancia Vue/TS file and format hook output for Claude or Cursor."""
+"""Collect RULES.md chain for a app.balancia Vue/TS file and format it as Claude Code hook output."""
 
 from __future__ import annotations
 
@@ -144,33 +144,16 @@ def format_claude_output(context: str) -> str:
     )
 
 
-def format_cursor_output(context: str) -> str:
-    if not context:
-        return json.dumps({"permission": "allow"})
-
-    return json.dumps(
-        {
-            "permission": "allow",
-            "agent_message": context,
-        }
-    )
-
-
 def main() -> int:
-    hook_target = os.environ.get("RULES_HOOK_TARGET", "claude").lower()
     payload = read_hook_input()
     file_path = extract_file_path(payload)
 
     if not file_path or not is_supported_src_file(file_path):
-        print("{}" if hook_target == "claude" else json.dumps({"permission": "allow"}))
+        print("{}")
         return 0
 
     rules_files = collect_rules_files(file_path)
     context = build_context(rules_files)
-
-    if hook_target == "cursor":
-        print(format_cursor_output(context))
-        return 0
 
     print(format_claude_output(context))
     return 0

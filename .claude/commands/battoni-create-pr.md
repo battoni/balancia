@@ -55,6 +55,11 @@ Output the following, ready to copy-paste:
 - [Anything devs need to do: install a package, add a .env entry, run a migration, etc.]
 - [Omit this section if there are no release steps]
 
+## Risk
+- **Risk:** [low / medium / high — and what breaks for a user if this is wrong]
+- **How to revert:** [revert the merge commit / turn off a flag / roll back migration `…` — and anything a revert does not undo, e.g. data already written]
+- **Needs the owner's eyes:** [every changed file under auth, payments, webhooks, migrations, `.env*`, `.claude/hooks/` or `.github/workflows/` — or "nothing"]
+
 ## Pre-merge checklist
 - [ ] Ran `/battoni-pre-commit` — lint, format, locales, tests, and convention reviews all green
 - [ ] Feature tested manually end-to-end
@@ -86,5 +91,6 @@ Present the generated title and description to the developer for review. **Do no
 - `tl;dr` bullets must be human-readable and complete — a reader unfamiliar with the code should understand the change
 - Test cases follow the rule: if a file was touched, it must be tested
 - Omit `## Release Notes` if there are no steps for the dev team
+- `## Risk` is never omitted: all three lines, even when the answer is "low", "revert the merge commit" and "nothing" — an agent-built branch is read first through this section
 - One `### FileName` block per file changed — do not group multiple files together
 - Do not mention file names in the title — save those for the per-file section

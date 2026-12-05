@@ -5,7 +5,7 @@ every flow project under ~/Work with `--all`.
 Nothing to keep up to date: it reads what the feature flow already writes. For each repository
 that runs the flow (it has `.claude/commands/battoni-intent.md`):
 
-- every feature folder's `state.md` (`Stage:` and the first paragraph of `## Next`), read from the
+- every feature folder's `state.md` (its `Stage:` line and heading), read from the
   feature's own branch while that branch is not merged, and from `origin/main` (or `main`) after;
 - every branch that carries a task ID and is not merged, with no folder = the small track;
 - where each one is checked out (`git worktree list`), and its open PR (`gh`, skipped offline).
@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,7 +40,6 @@ class Item:
     id: str
     title: str
     stage: str
-    next: str
     branch: str | None = None
     worktree: str | None = None
     in_main_folder: bool = False
@@ -108,6 +108,17 @@ def task_prefix(repo: Path) -> str:
     return values.get('TASK_PREFIX') or values.get('PROJECT') or repo.name
 
 
+def refresh_base(repo: Path) -> None:
+    """Bring `origin/main` up to date, so a branch merged on GitHub reads as merged.
+
+    A stale `origin/main` kept a merged small-track branch listed as ongoing, and a merged feature read
+    from its branch instead of main (20/11/2026). A failed or slow fetch (offline, no remote) is ignored:
+    the report still runs on what is there.
+    """
+    if git(repo, 'remote', 'get-url', 'origin') is not None:
+        run(repo, 'git', 'fetch', '-q', 'origin', 'main', timeout=15)
+
+
 def base_ref(repo: Path) -> str:
     if git(repo, 'rev-parse', '--verify', '-q', 'origin/main') is not None:
         return 'origin/main'
@@ -154,10 +165,6 @@ def states(repo: Path, ref: str) -> dict[str, str]:
     return found
 
 
-def plain(text: str) -> str:
-    return re.sub(r'\*\*|`', '', text).strip()
-
-
 def parse_state(feature_id: str, folder: str, text: str) -> Item:
     lines = text.splitlines()
     stage = next((line[len('Stage:'):].strip() for line in lines if line.startswith('Stage:')), '?')
@@ -167,18 +174,7 @@ def parse_state(feature_id: str, folder: str, text: str) -> Item:
     if '—' in heading:
         title = heading.split('—', 1)[1].strip()
 
-    next_line = ''
-
-    if '## Next' in lines:
-        for line in lines[lines.index('## Next') + 1:]:
-            if line.startswith('## '):
-                break
-
-            if line.strip():
-                next_line = plain(line)
-                break
-
-    return Item(id=feature_id, title=title, stage=stage, next=next_line)
+    return Item(id=feature_id, title=title, stage=stage)
 
 
 def open_prs(repo: Path) -> dict[str, str]:
@@ -187,7 +183,10 @@ def open_prs(repo: Path) -> dict[str, str]:
     if not output:
         return {}
 
-    return {pr['headRefName']: f"#{pr['number']}{' draft' if pr['isDraft'] else ''}" for pr in json.loads(output)}
+    try:
+        return {pr['headRefName']: f"#{pr['number']}{' draft' if pr['isDraft'] else ''}" for pr in json.loads(output)}
+    except (ValueError, KeyError, TypeError):
+        return {}  # an answer gh never gives in this shape: no PR column, like offline
 
 
 def merged_history(repo: Path, base: str, id_pattern: re.Pattern) -> dict[str, Item]:
@@ -225,12 +224,15 @@ def merged_history(repo: Path, base: str, id_pattern: re.Pattern) -> dict[str, I
 
     for feature_id in set(prs) | set(titles):
         stage = f'delivered — PR #{prs[feature_id]}' if feature_id in prs else 'delivered'
-        found[feature_id] = Item(id=feature_id, title=titles.get(feature_id, ''), stage=stage, next='')
+        found[feature_id] = Item(id=feature_id, title=titles.get(feature_id, ''), stage=stage)
 
     return found
 
 
-def collect(repo: Path, with_prs: bool = True, show_delivered: bool = False) -> list[Item]:
+def collect(repo: Path, with_prs: bool = True, show_delivered: bool = False, fetch: bool = False) -> list[Item]:
+    if fetch:
+        refresh_base(repo)
+
     prefix = task_prefix(repo)
     id_pattern = re.compile(rf'(?<![\w-])({re.escape(prefix)}-\d+)(?![\d])')
     base = base_ref(repo)
@@ -254,7 +256,7 @@ def collect(repo: Path, with_prs: bool = True, show_delivered: bool = False) -> 
 
         feature_id = match.group(1)
         own = {folder: text for folder, text in states(repo, branch).items() if id_pattern.match(folder) and id_pattern.match(folder).group(1) == feature_id}
-        item = Item(id=feature_id, title=branch.split('/', 1)[-1].removeprefix(f'{feature_id}-').replace('-', ' '), stage='small (no spec folder)', next='')
+        item = Item(id=feature_id, title=branch.split('/', 1)[-1].removeprefix(f'{feature_id}-').replace('-', ' '), stage='small (no spec folder)')
 
         for folder, text in own.items():
             item = parse_state(feature_id, folder, text)
@@ -275,12 +277,13 @@ def collect(repo: Path, with_prs: bool = True, show_delivered: bool = False) -> 
 
 
 def home(path: str) -> str:
+    """A path as the shell reads it: `~/` kept outside the quotes so it still expands."""
     user = str(Path.home())
 
     if path.startswith(user + os.sep):
-        return '~' + path[len(user):]
+        return '~/' + shlex.quote(path[len(user) + 1:])
 
-    return path
+    return shlex.quote(path)
 
 
 def current_repo(cwd: Path) -> Path | None:
@@ -314,17 +317,24 @@ def short_stage(item: Item) -> str:
 
 
 def how(item: Item, repo: Path) -> str:
-    """The one line to run to work on it."""
+    """The one line to run to work on it.
+
+    A worktree is made by `make wt-new` (scripts/worktree.py), never a bare `git worktree add`: the
+    make target also writes the `.worktree.json` record, the env files and the database copy that
+    `wt-up` and `wt-down` read. A branch held by the main folder goes back to `main` first, with
+    `switch`, the move the branch guard tells the owner to type.
+    """
     folder = home(str(repo))
+    new = f'make -C {folder} wt-new ID={shlex.quote(item.id)} BRANCH={shlex.quote(item.branch or "")}'
 
     if item.in_main_folder:
-        return f'git -C {folder} checkout main && git -C {folder} worktree add {folder}/.claude/worktrees/{item.id} {item.branch}'
+        return f'git -C {folder} switch main && {new}'
 
     if item.worktree:
-        return f'cd {home(item.worktree)} && cc {item.id}'
+        return f'cd {home(item.worktree)} && cc {shlex.quote(item.id)}'
 
     if item.branch:
-        return f'git -C {folder} worktree add {folder}/.claude/worktrees/{item.id} {item.branch}'
+        return new
 
     return '—'
 
@@ -359,7 +369,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--all', action='store_true', help='every flow project under the roots, not only the current one')
     parser.add_argument('--delivered', action='store_true', help='also list delivered features')
-    parser.add_argument('--no-pr', action='store_true', help='skip the GitHub lookup')
+    parser.add_argument('--no-pr', action='store_true', help='offline: skip the GitHub lookup and the fetch of origin/main')
     parser.add_argument('--root', action='append', type=Path, help='folder to search with --all (default ~/Work); repeatable')
     args = parser.parse_args()
 
@@ -369,7 +379,7 @@ def main() -> None:
         print('Not inside a flow project. Run with --all to see every project under ~/Work.')
         return
 
-    results = [(repo, collect(repo, with_prs=not args.no_pr, show_delivered=args.delivered)) for repo in repos]
+    results = [(repo, collect(repo, with_prs=not args.no_pr, show_delivered=args.delivered, fetch=not args.no_pr)) for repo in repos]
     print(render(results, show_delivered=args.delivered), end='')
 
 

@@ -2,16 +2,18 @@
 
 Load the right rules before planning or working on a feature.
 
-**Usage:** `/battoni-start-session` · `/battoni-start-session <id>` (e.g. `rnc-1`) to build
+**Usage:** `/battoni-start-session` · `/battoni-start-session <id>` (e.g. `balancia-1`) to build
 the next phase of a feature (see `.claude/feature-flow.md`).
 
 ## First, either way — the sweep
 
-`rtk make wt-gc`: tears down every worktree whose PR merged and that is clean and quiet (the
-folder and the branch), and lists the rest as `kept` (the failed check, e.g.
+`rtk make wt-gc`: tears down every worktree whose PR merged and that is clean and quiet (its Valet
+sites, its DB copy, the folder, the branch), and lists the rest as `kept` (the failed check, e.g.
 an open PR) or `left behind` (PR closed unmerged, or no commit and no session for 7 days) with
 its discard dry run, `rtk make wt-discard ID=<id>`. Say the counts in one line; a left-behind one
-is never discarded here, `/battoni-close-session` asks about it.
+is never discarded here, `/battoni-close-session` asks about it. A sweep that refuses with "Valet is not trusted yet" is
+the owner's one-time step (the line it prints, `/opt/homebrew/bin/valet trust`, in a real
+terminal); carry on with the session.
 
 ## With a feature ID — build one phase
 
@@ -24,18 +26,17 @@ is never discarded here, `/battoni-close-session` asks about it.
 2. Load the rules of the sub-projects the next phase touches (Step 2 below) and the folder
    `RULES.md` chain of the files it edits.
 3. Check that the worktree is on `feature/<id>-<slug>` (`rtk git branch --show-current`). A
-   phase that needs a browser needs its environment: `make fresh-seed`, `make serve-api` and
-   `make serve-app` from the worktree, with the main stack stopped (no `wt-up` in balancia, see
-   `.claude/feature-flow.md`, "Worktrees"). Confirm in one line: the phase, the A# it proves, the next step
+   phase that needs a browser needs its environment: `rtk make wt-up` once, `rtk make wt-app` for
+   Vite on its own port. Confirm in one line: the phase, the A# it proves, the next step
    from `state.md`.
 4. Build only that phase: write the tests and **see them fail**, write the code, see them pass,
    the phase gate (`.claude/feature-flow.md`: `/battoni-pre-commit` without the full Playwright
-   suite, only the e2e files this phase adds or edits). A phase with a `looks like:` list builds
-   the screen to it. Do not commit yet.
+   suite, only the e2e files this phase adds or edits), commit with the subject `<id>: F<n> …` (`/battoni-run` finds a done
+   phase by it). A `<Feature>QaSeeder` the plan's `## QA` → Data puts in this phase is code like
+   any other: its Pest test first, refusing to run outside local/testing, invented names only.
 5. Rewrite `state.md` (Done with suite counts and `pre-commit green <date>`, Next with the exact command, Pitfalls found —
-   a decision taken while building also goes into `spec.md` as `C#`). Set `Stage: build F<n>/<total>`.
-   Then **one** commit with the code, `state.md` and any `spec.md` change, subject
-   `<id>: F<n> …` (`/battoni-run` finds a done phase by it). Never a separate "Record F<n>" commit.
+   a decision taken while building also goes into `spec.md` as `C#`). Set `Stage: build F<n>/<total>`
+   and commit `state.md` with the phase.
 6. Stop. Tell the owner: `/clear`, then `/battoni-start-session <id>` for the next phase, or
    `/battoni-verify <id>` after the last one.
 
@@ -47,8 +48,8 @@ In the away mode (`/battoni-run`) nobody can answer: take the recommended option
 
 ### Step 1 — Ask which sub-projects
 
-The sub-projects are the rows of the **Sub-projects** table in the root `CLAUDE.md` (in Cursor,
-`project-context.mdc`), already in context — never a list written in this file. Ask the user which
+The sub-projects are the rows of the **Sub-projects** table in the root `CLAUDE.md`, already in
+context — never a list written in this file. Ask the user which
 of them (plus `cortex` when it has no row of its own) they are working on, offering those folder names.
 
 ### Step 2 — Load rules
@@ -91,4 +92,5 @@ goes to `/battoni-intent`.
 
 Reads stay in the main checkout. **Before the first edit** of a session without an ID (a fix, a
 review fix, a QA helper), move into a worktree: `rtk make wt-new ID=<name> BRANCH=<branch>`, then
-`EnterWorktree` with `path: .claude/worktrees/<name>`. The main checkout stays on `main`.
+`EnterWorktree` with `path: .claude/worktrees/<name>`; `rtk make wt-up` only when it needs a
+browser. The main checkout stays on `main`.

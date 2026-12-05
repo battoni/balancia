@@ -62,13 +62,7 @@ worktree has it, every change has history, and the PR shows the spec next to the
 stays private (owner context, cross-feature decisions, investigations). **The personal-data rule
 holds here as in code:** invented examples only, field names never values, never a real record.
 Each command commits its file on the feature branch (`<id>: Add the spec`, `<id>: Update state`);
-a build phase makes **one** commit, `<id>: F<n> …`, carrying its code and its `state.md` update,
-which is how `/battoni-run` tells a done phase on resume. In verify, a `state.md` line rides with
-the commit of the work it records; a step that changes no file (a review with nothing applied, a
-round that passed) is recorded in the next commit, at the latest the `delivered` one.
-*Retired 10/11/2026: a "Start F<n>" and a "Record F<n> in state" commit around every phase.*
-boanerges-3 made 44 commits, 3 per phase; a phase with no `F<n>` commit is already the next one on
-resume, so the extra two only added noise.
+a build phase commits as `<id>: F<n> …`, which is how `/battoni-run` tells a done phase on resume.
 In the cortex sync manifest `specs/` is `LOCAL`: every project keeps its own.
 
 ```
@@ -79,7 +73,10 @@ specs/balancia-12-sidebar-menu/
 ├── plan.md        # phases that fit one session each
 ├── state.md       # where we stopped — the permanent handoff
 ├── qa-script.md   # the QA steps (Sonnet, at verify): Chrome runs it, the human doc is made from it
-└── proposal.html  # the visual demo, for the owner's eyes — no agent in the main session reads it
+├── proposal.html  # the visual demo, for the owner's eyes — no agent in the main session reads it
+├── decisions.md   # away mode: each W# in plain words, written by the builder as it decides
+├── results.json   # away mode: the run's summary, written at its end
+└── results.html   # away mode: the results page built from the two, for the owner's eyes
 ```
 
 Everything is written in English (owner, 02/11/2026). The owner's own words are quoted as said.
@@ -146,48 +143,44 @@ D11 <question> → C. ~~A~~ reopened in the grill: <why>.
 Approved: <owner>, <dd/mm/yyyy>
 F1 <phase name> — files: … · tests first: … · proves: A1, A2 · done when: <check>
 F2 …
-F5 <app phase> — … · looks like: <the proposal's visible details for this screen: labels, hints,
-   placeholders, field order, button states> · …
-Every phase: failing tests → code → green → phase gate → state.md → one commit (code and state).
+Every phase: failing tests → code → green → phase gate → commit → state.md.
 
 ## QA
-Env: local — API <url> · SPA <url>        # never production data
+Env: local — API <url> · SPA <url with port> · language <en|pt-BR>   # never production data
 Logins: <role> → <username in qa.local.md> · …
-Data: A13, A15 need <a published week, two namesakes> → <Feature>QaSeeder in F3 | demo data covers every A#
+Data: A13, A15 need <the state they start from> → <Feature>QaSeeder in F3 | demo data covers every A#
 Human round: yes — <tester>, merge waits | after merge   # or: no (<why>)
 ```
-
-Bottom-up order (api: migrations → DTOs → repositories → services → requests/controllers/resources;
-app: types → services → stores → composables → atoms → molecules → organisms → views/routes).
-Each phase fits one session.
 
 **The `## QA` block** (owner, 10/11/2026) is everything the QA rounds need, decided while the
 questions are cheap. **Data:** an A# whose "Given" state the demo seeders do not create gets a
 `<Feature>QaSeeder` task in the phase that builds that behaviour, test first like any code; it
 refuses to run outside local/testing and stays out of `seeders.local.php`. **Human round:** yes by
-default, and whether the merge waits for it, per feature. In boanerges-3 none of this was planned:
-the Chrome round could not run A13–A15, and the seeder and the human script were written after the
-merge (US$ 4.70, the seeder reaching `main` with no CI). **The Chrome round runs on that same data**
-when the human round is yes: a local database built only by the seeders, never a production pull.
-boanerges-4 Release 2 ran it on a production copy, so a workbook in final review, a published week
-and unsent S-89 cards, which the person's seeders-only database lacks, and five labels that read
-differently there surfaced only while the human doc was being written (12/11/2026, PR #60).
+default, and whether the merge waits for it, per feature. `/battoni-verify` turns the block into
+`qa-script.md`, which the Chrome rounds and the person's Claude Docs doc both run, and
+`/battoni-qa-result <link>` reads the person's round back. In a downstream project none of this was
+planned: the Chrome round could not run three A#, and the seeder and the human script were written
+after the merge (US$ 4.70, the seeder reaching `main` with no CI). **The Chrome round runs on that
+same data** when the human round is yes: a local database built only by the seeders, never a
+production pull. A later round there ran on a production copy, and five labels that read
+differently on the person's seeders-only database surfaced only while the human doc was being
+written (12/11/2026).
 
-**`looks like:`** comes from the frozen proposal, read by a Sonnet subagent at plan time (the main
-session still never opens it). In boanerges-3 five such details (a tab hint, a search box, a
-neutral "Salvar", a field's place, a placeholder) were found only by verify's demo comparison.
+Bottom-up order (api: migrations → DTOs → repositories → services → requests/controllers/resources;
+app: types → services → stores → composables → atoms → molecules → organisms → views/routes).
+Each phase fits one session.
 
 **Phase gate** (owner, 09/11/2026): a phase runs `/battoni-pre-commit` without the full app
 Playwright suite. Every static check, the full Pest suite and the full Vitest suite run; of the
-e2e, the phase runs only the spec files it adds or edits (`rtk make e2e E2E_ARGS=<spec file>`),
-red then green. The full Playwright suite runs once, at `/battoni-verify`, before the PR: nothing
-reaches the PR without every suite green.
+e2e, the phase runs only the spec files it adds or edits, red then green
+(`rtk make e2e E2E_ARGS="<spec file> …"`: Playwright on this checkout's own `E2E_PORT`, from
+`python3 scripts/worktree.py port`; it never reuses a server, so a taken port fails before the
+first test, and the run always exits). The full Playwright suite
+runs once, at `/battoni-verify`, before the PR: nothing reaches the PR without every suite green.
 `pre-commit green` on a phase's Done line means this gate. An ordinary commit outside a feature
 build still runs the full `/battoni-pre-commit`.
 *Retired:* "every phase runs `/battoni-pre-commit` in full". It ran the whole browser suite (170
-tests, ~3 min) in every phase, phases that touched only the API included. The trial in boanerges-3
-(F4–F9) saved ~2¾ min per phase and verify found no e2e break to trace back to a phase
-(`plans/decisoes/2026-11-09-e2e-once-per-feature.md`).
+tests, ~3 min) in every phase, phases that touched only the API included.
 
 ### state.md (≤ half a page)
 
@@ -204,7 +197,6 @@ F1 … · F2 … · <suite counts: 963 Pest · 1140 Vitest> · pre-commit green 
 - <non-obvious thing the next session will trip on> (C4)
 ## QA
 <one line per round: date, layer, link, passed/problems, IDs opened>
-Cost: US$ <x> (main <y>, subagents <z>) · <date>      # written by /battoni-verify
 ## Away run                                  # only in the away mode, written by /battoni-run
 Stop at: PR after verify · Reviewer: code-reviewer · Chrome QA: on
 Started: <yyyy-mm-dd hh:mm> · Ended: <yyyy-mm-dd hh:mm> — done | blocked at F<n> | stopped at F<n>
@@ -212,6 +204,8 @@ Started: <yyyy-mm-dd hh:mm> · Ended: <yyyy-mm-dd hh:mm> — done | blocked at F
 ## Decided while you were away              # only in the away mode
 - W1 F2: <the question> → <the option taken> (<why>; to reverse: <how>)
 ```
+
+Each `W#` line has its plain-words block in `decisions.md` (below, "Decided while you were away").
 
 Rewritten (not appended) at the end of every session, except the `## Away run` block and the
 `## Decided while you were away` list, which every rewrite keeps and only adds to. It replaces `/battoni-agent-handoff` for
@@ -238,37 +232,48 @@ proposal", `/battoni-new-proposal <id> publish`); the link is then added to the 
 v1/v2/v3 and animated clips.* The owner answered in chat anyway, and building the cards and clips
 was 58% of the spec stage of boanerges-1 (US$ 3.29 of 5.68).
 
-## Worktrees — one per piece of work (boanerges-7)
+## Worktrees — one per piece of work
 
-The main checkout stays on `main`: no session switches its branch or commits there (on 10/11/2026
-a branch switch there hijacked another session). The Bash guard enforces it by the hook's `cwd`,
-and inside a worktree it blocks a switch to any other branch. Reads stay in the main checkout;
-every session that edits files works in `.claude/worktrees/<id>`. The owner's recovery when the
-main checkout is already off `main` is `! git switch main` (an owner `!` skips the hook).
+The main checkout stays on `main`: no session switches its branch or commits there (in a
+back-ported child, a branch switch there hijacked another session). The Bash guard
+(`pre-bash-guard.sh`) enforces it by the hook's `cwd`, and inside a worktree it blocks a switch to
+any other branch. Reads stay in the main checkout; every session that edits files works in
+`.claude/worktrees/<id>`. The owner's recovery when the main checkout is already off `main` is
+`! git switch main` (an owner `!` skips the hook).
 
 | Step | Command (rtk form) | What it does |
 | --- | --- | --- |
-| create | `rtk make wt-new ID=<id> [SLUG=<slug>] [BRANCH=<branch>]` | `git fetch`, the worktree on `feature/<id>-<slug>` (`feature/<id>` without SLUG) from `origin/main` with no upstream, so a bare push never targets `main`; BRANCH = an existing local branch as it is, one only on `origin` (tracked), or a new name from `origin/main` (`fix/<id>-<slug>`). Clones `vendor/`/`node_modules/` (`cp -c`), reconciles them (`npm` under the unit's `.nvmrc` Node via `fnm exec`, also for `wt-app`; warns if an install leaves the tree dirty), writes `.worktree.json`. Refuses a label or a `<project>_<label>` DB another worktree holds. |
+| create | `rtk make wt-new ID=<id> [SLUG=<slug>] [BRANCH=<branch>]` | `git fetch`, the worktree on `feature/<id>-<slug>` (`feature/<id>` without SLUG) from `origin/main` with no upstream, so a bare push never targets `main`; BRANCH = an existing local branch as it is, one only on `origin` (tracked), or a new name from `origin/main` (`fix/<id>-<slug>`). Clones `vendor/`/`node_modules/` (`cp -c`), reconciles them (`npm install --no-save`, so a lockfile is read, never rewritten; `npm` under the unit's `.nvmrc` Node via `fnm exec`, also for `wt-app`; warns if an install leaves the tree dirty), writes `.worktree.json` (kept out of `git status` by the repo's `info/exclude`). Refuses a label another worktree holds, or a `<source>_<label>` DB that exists with no record. |
 | enter | `EnterWorktree` with `path: .claude/worktrees/<id>` | moves the session in; `/battoni-intent` and `/battoni-start-session <id>` do it |
-| serve | not in balancia | `wt-up` (inherited from boanerges) serves a worktree through Valet and copies a MySQL database. balancia runs on `php artisan serve` and SQLite, so `wt-up` refuses naming SQLite before touching anything, and `wt-app` refuses for want of the record `wt-up` writes. A browser round in a worktree: `make fresh-seed` (its own `database/database.sqlite`, gitignored), `make serve-api` and `make serve-app` from the worktree, with the main stack stopped, since both targets take the fixed ports 8000 and 5173. |
+| serve | `rtk make wt-up` (inside it) | `https://api.<label>.<project>.test` and `https://app.<label>.<project>.test`, the API site isolated to the main API site's PHP; its own `<source>_<label>` copy of the local DB (`<source>` = the main API `.env`'s `DB_DATABASE`; kept on a rerun); both `.env` files naming only its own origin; `migrate --force`. Sessions live in the main database's table (`SESSION_DRIVER=database`, `SESSION_TABLE=<source>.sessions`); with `SESSION_DOMAIN=.<project>.test` set one login on the main app works everywhere, unset each environment keeps its own login (`wt-up` says so). Never `valet link` the main hosts (`api.<project>`, `app.<project>`) to a worktree: every other session then hits that worktree's code and database. A feature runs it at `/battoni-intent`; anything else only when it needs a browser. |
+| app | `rtk make wt-app` (inside it, long-running; run in the background) | Vite on the worktree's own HTTPS port, `E2E_PORT` exported for Playwright; warns above 4 Vite servers |
 | sweep | `rtk make wt-gc` | at `/battoni-start-session` and `/battoni-close-session`: `wt-down` on every worktree that passes, the rest `kept` (failed check) or `left behind` (PR closed unmerged, or no commit and no session for 7 days), never torn down on its own; a left-behind line names its `wt-discard` dry run |
-| tear down | `rtk make wt-down ID=<id>` | only when no other worktree holds its label (in a MySQL project its DB name would be the other one's), its PR is merged, nothing is ahead of `origin/main`, `git status` is clean, every ignored file is regenerable, no session in it for 30 min and its Vite is quiet; then (in a Valet/MySQL project it first undoes what Valet shows `wt-up` left and drops the DB; balancia has neither) it removes the folder and deletes the branch (`-D`, since GitHub's merge commit is not in the local `main`). A failed check names itself and touches nothing. |
-| discard | `rtk make wt-discard ID=<id>`, then `rtk make wt-discard ID=<id> CONFIRM=<id>` | throws an UNMERGED worktree away (a closed PR, abandoned work): every `wt-down` check except "PR merged" and "nothing ahead of `origin/main`", and refuses an OPEN PR (`close PR #<n> first`). Without `CONFIRM` repeating the ID it is a dry run: the checks, then the folder and branch (and in a Valet/MySQL project the Valet steps and DB) with its tip SHA it would remove, and the confirmed command. Confirmed, it prints `git branch <branch> <sha>` (the only way back) before `wt-down`'s same teardown. No prompt, so owner and agent run the same command; the remote is never touched. `/battoni-close-session` offers it per left-behind worktree. |
-| e2e | `rtk make e2e [E2E_ARGS=<spec file>]` | Playwright on this checkout's own e2e port (`python3 scripts/worktree.py port`: a worktree's record, or the main checkout's `base + 100`, claiming the block on first use; an exported `E2E_PORT` wins). Playwright always starts its own `vite --mode test` there and never reuses a server, so a taken port fails before the first test; a local run without `E2E_PORT` fails naming `make e2e`. The run always exits (html report `open: 'never'`, `npx playwright show-report`), and a test that passes only on its retry fails it. |
+| tear down | `rtk make wt-down ID=<id>` | only when its PR is merged (a fork's PR from a branch of the same name does not count), nothing is ahead of `origin/main` or a PR merged into `main` has the branch's tip as its head (a squash or rebase merge; a stacked PR merged into another branch does not count), `git status` is clean, every ignored file is regenerable (the `qa.local.md` `wt-new` copied in counts while it matches the main checkout's byte for byte; an edited copy keeps the worktree), no session in it for 30 min and its Vite is quiet; then it undoes only what Valet shows `wt-up` left (isolation, certificate, link; a site linked elsewhere is left alone), removes the folder, drops the DB its `.worktree.json` names (none without a record) and deletes the branch (`-D`, since GitHub's merge commit is not in the local `main`). A failed check names itself and touches nothing. |
+| discard | `rtk make wt-discard ID=<id>`, then `rtk make wt-discard ID=<id> CONFIRM=<id>` | throws an UNMERGED worktree away (a closed PR, abandoned work): every `wt-down` check except "PR merged" and "nothing ahead of `origin/main`", and refuses an OPEN PR (`close PR #<n> first`). Without `CONFIRM` repeating the ID it is a dry run: the checks, then the Valet steps, DB, folder and branch with its tip SHA it would remove, and the confirmed command. Confirmed, it prints `git branch <branch> <sha>` (the only way back) before `wt-down`'s same teardown. No prompt, so owner and agent run the same command; the remote is never touched. `/battoni-close-session` offers it per left-behind worktree. |
+| e2e | `rtk make e2e [E2E_ARGS=<spec file>]` | Playwright on this checkout's own e2e port (`python3 scripts/worktree.py port`, also `rtk make wt-port`: a worktree's record, or the main checkout's `base + 100`, claiming the block on first use; an exported `E2E_PORT` wins). Playwright always starts its own `vite --mode test` there and never reuses a server, so a taken port fails before the first test; the run always exits. |
 
 Ports: each project claims a block of 200 from 6000 in `~/.config/battoni/port-blocks.json` (per
 machine, never in git); feature `<n>` gets Vite `base + n` and e2e `base + 100 + n` (the main
-checkout's e2e is `base + 100`), anything else the first free slot from 80 to 99. The scripts
-refuse unless the main checkout's api `.env` is local (`APP_ENV=local`, `DB_HOST`
-127.0.0.1/localhost, source DB = the project, target `<project>_<label>`): production is never read or written.
+checkout's e2e is `base + 100`), anything else the first free slot from 80 to 99. `wt-up` refuses
+unless the main checkout's API `.env` is local (`APP_ENV=local`, `DB_HOST` 127.0.0.1/localhost, a
+plain `DB_DATABASE` as the source, target `<source>_<label>`): production is never read or written.
+The layout is three literal names in `scripts/worktree.py` (the API folder, the app folder, the
+project) that the sync rewrites, so a derived project runs the same script on its own folders.
 
-**What is not ported to balancia.** `wt-up` and `wt-app` (Valet sites, a MySQL copy of the local DB, sessions
-in the main database's table, and the one-time `valet trust` that goes with them) exist in
-`scripts/worktree.py` because the script is synced as it is, but balancia never runs them: it has no Valet
-and no MySQL in development. `new`, `down`, `discard`, `gc` and `port` do work: with
-`DB_CONNECTION=sqlite` in the main api `.env` they skip every MySQL step (`SqliteProjectTest`). The
-Ports paragraph's "api `.env` is local" check applies only to a MySQL project. If balancia one day serves
-through Valet, drop the SQLite branch of the script, not the other way round.
+**Valet trust, once per machine (the owner).** `wt-up`, `wt-down` and `wt-discard` drive Valet only through a
+`sudo` NOPASSWD rule; without one they stop with "Valet is not trusted yet" and the line to run.
+The owner runs it **in a real terminal**, not as an `!` command (an `!` command cannot read the
+sudo password), and by the binary's path, because their zsh wraps `valet` in a function that is
+broken outside an interactive shell:
+
+```bash
+/opt/homebrew/bin/valet trust
+```
+
+It writes `/etc/sudoers.d/valet`, whose rule names `/opt/homebrew/bin/valet`. The scripts read the
+NOPASSWD rules of `sudo -n -l` and call Valet by the path the rule names, never the first `valet`
+on PATH: Composer's proxy (`~/.composer/vendor/bin/valet`) makes Valet re-exec `sudo` by a path
+the rule does not cover, so it asks for a password.
 
 ## Sessions
 
@@ -277,8 +282,9 @@ through Valet, drop the SQLite branch of the script, not the other way round.
 | 1 | `/battoni-intent <idea>` | nothing of the feature | `intent.md`, `facts.md` (Sonnet) | picks the answers (rule 3), approves one page |
 | 2 | `/battoni-spec <id>` | `intent.md`, `facts.md` | `spec.md`; `proposal.html` via Sonnet if there is a screen | picks on the page, answers the grill |
 | 3 | `/battoni-plan <id>` | `intent.md`, `spec.md` | `plan.md` (with `## QA`), initial `state.md` | approves the plan, answers the QA block |
-| 4…n | `/battoni-start-session <id>` (once per phase) | `spec.md`, `plan.md`, `state.md` | tests, code, `state.md`, one commit | nothing, unless asked |
-| last | `/battoni-verify <id>` | `intent.md`, `spec.md`, `plan.md` → `## QA`, `state.md`, the branch diff | findings, `qa-script.md` (Sonnet), Chrome rounds, the human QA doc when the plan says yes, cost line, PR | reads QA and PR; shares the human doc |
+| 4…n | `/battoni-start-session <id>` (once per phase) | `spec.md`, `plan.md`, `state.md` | tests, code, commit, `state.md` | nothing, unless asked |
+| last | `/battoni-verify <id>` | `intent.md`, `spec.md`, `plan.md` → `## QA`, `state.md`, the branch diff | findings, `qa-script.md` (Sonnet), Chrome rounds, the human QA doc when the plan says yes, PR | reads QA and PR; shares the human doc |
+| after | `/battoni-qa-result <link>` | the doc (through a reader agent), `state.md` → `## QA` | each problem sorted (script, environment, bug, outside the spec), the round's line in `## QA` | answers what the sort cannot settle |
 
 `/clear` between every row in the attended mode. The away mode runs rows 4…last with nobody
 there (next section).
@@ -288,11 +294,12 @@ there (next section).
 The owner is needed for **decisions**, not for building. Both modes write the same files; they
 differ in who moves from one row to the next.
 
-- **Attended** — the table above, one row per session, the owner starting each one. For a feature
+- **Attended** (`attended` on rows 1–3) — the table above, one row per session, the owner
+  starting each one. For a feature
   with open product decisions or a screen the owner wants to see before it is built.
-- **Away** — one sitting for the decisions, then nobody. `/battoni-intent <idea> away` runs rows
+- **Away** (the default) — one sitting for the decisions, then nobody. `/battoni-intent <idea>` runs rows
   1–3 in the same session (no `/clear` between them; each still commits its file, and if the
-  context passes ~150k, stop and hand off to `/battoni-spec <id> away` or `/battoni-plan <id> away`
+  context passes ~150k, stop and hand off to `/battoni-spec <id>` or `/battoni-plan <id>`
   after a `/clear`). The plan step then grills every question a build would stop on, so it is
   answered before the owner leaves, and writes the `## Away run` block. The sitting ends with
   `/loop /battoni-run <id>` (Claude Code only; the `/loop` gives it its heartbeat): a coordinator that builds every phase in a fresh subagent, verifies, and
@@ -301,6 +308,10 @@ differ in who moves from one row to the next.
 A one-prompt away run, where the spec is written from recommended answers alone, is not offered: a
 wrong guess in the spec is hours of code built on it, and the sitting is what makes leaving safe.
 
+*Retired 02/12/2026: attended as the default, with `away` as the argument.* The owner ran feature
+after feature away and asked for it to be the default (balancia-2); a per-phase build now takes
+`attended` on rows 1–3.
+
 ### Decided while you were away
 
 In the away mode nobody answers, so a question the build meets takes its recommended option, the
@@ -308,6 +319,18 @@ one an attended session would have marked `(recommended)`, and is logged in `sta
 the question, the option taken, why, and how to reverse it. A `W#` that changes behaviour the spec
 describes is also a `C#` in `spec.md`. The PR copies the `W#` list, so the owner reviews each
 decision before merging.
+
+The builder also writes the decision for the owner, **at the moment it takes it**, as a block in
+`specs/<id>/decisions.md` (format: the `battoni-away-results` skill): a plain question, the choice,
+a concrete example in one of the owner's repos, then Why, How it works, When it matters, If you
+reverse it, To reverse, and a tier, `look` or `routine`. The run ends by building
+`specs/<id>/results.html` from these blocks and its summary: what was built, how it ran, the problems,
+every decision with Keep / Reverse / Ask me, and what needs the owner, with exact steps. The owner
+reads that page, not the `W#` lines, and pastes back the one line it copies.
+
+*Retired 04/12/2026: the `W#` line as the only record.* The owner came back from cerebrus-3 to 55
+lines of file and function names across several projects, with no example and no context, and had to
+dive back into the process to judge each one (owner, 04/12/2026).
 
 **Hard stops — never decided away.** The phase stops as **blocked**, with the reason in
 `state.md` → Next, when the only way on is:
@@ -329,18 +352,6 @@ A later phase never starts on top of a blocked one.
 
 A bug in a delivered feature follows the small track, with its own ID, and cites the `R#` it broke.
 If the fix changes a rule, `spec.md` changes with it, so the spec still tells the truth months later.
-
-**New scope after verify** (owner, 10/11/2026). While the PR is open and the new requirement serves
-the same intent, amend in place: the spec header gains `Amended: <dd/mm/yyyy> — <what>`, new
-`R#`/`A#`/`D#` continue the numbering, the plan gains phases, and those phases go through verify
-again (review of the amendment, its QA rounds). Once the PR is merged, new scope is a new feature
-ID. boanerges-3 did the first (F10–F12, R11–R14) with no rule to say so.
-
-**Nothing reaches `main` outside a PR** (owner, 10/11/2026). Before the merge, the feature worktree
-is clean (`git status --porcelain` empty, untracked files included): `/battoni-verify` checks it
-before marking the PR delivered, and the owner merges only then. Code written after the merge,
-even a QA helper, takes the small track: a branch and a PR, so CI runs first. In boanerges-3 the
-QA seeder sat uncommitted when PR #41 merged and went to `main` directly (`c8c45ba`).
 
 ## The index — no file to edit
 

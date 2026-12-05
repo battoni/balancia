@@ -25,7 +25,7 @@ can produce it.
 | `Explore` | pass `model: "sonnet"` | Broad searches that only need a location or a conclusion. |
 | `battoni-light-author` | Sonnet | Light generative work from a brief the main model wrote (proposal pages, syncs). Escalates instead of judging. |
 | `battoni-chrome-driver` | Sonnet | One round of a QA script in Chrome. Screenshots stay in its context. |
-| `code-reviewer`, `security-auditor` | Sonnet | Read-only reviews with a written checklist. |
+| `code-reviewer`, `security-auditor` | Sonnet | Read-only reviews with a written checklist — for `code-reviewer` the rule files plus the closed list of bug classes in its own definition, never an open-ended bug hunt. |
 | Main model | Opus | Everything that needs judgment: root cause, code review verdicts, plans, scope, security conclusions. |
 
 **Always write the model.** A subagent spawned without `model` inherits the main model (Opus). Every
@@ -66,8 +66,8 @@ A cheap model may run a finding pass when the rule it applies is written down, a
 - **The step needs the conversation's own context** (a handoff synthesis) — a subagent does not
   have it.
 
-## Cursor fallback
+## No subagent tool
 
-Cursor cannot pin a per-command model and has no Task-style subagent. Every delegation instruction
-degrades to: **no subagent tool → run the step inline on the active model.** The command must stay
-correct without the delegation.
+Where a session has no subagent tool, every delegation instruction degrades to: **run the step
+inline on the active model.** The command must stay correct without the delegation. This section
+was "Cursor fallback" until Cursor was retired on 2026-12-02 (balancia-6): the owner no longer uses it, and the `.cursor/` mirror made every rule and command change twice; the rule still holds for any session without subagents.

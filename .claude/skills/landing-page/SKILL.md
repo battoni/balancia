@@ -1,6 +1,6 @@
 ---
 name: landing-page
-description: "Build a new high-performance marketing landing page, or review an existing one, for a Battoni client/product. Astro static-first, CodeLumen design tokens, scored against the seven pillars (Performance, UX, UI, SEO, AEO, GEO, Conversion). Load when asked to scaffold/create a landing page, a public.* or marketing site, a product page; when optimizing one for Lighthouse / Core Web Vitals / SEO / AEO / GEO / AI-SEO / structured data / llms.txt; or to review/audit an existing landing page. Canonical template: public.battoni.dev. Method: the landing-page recipe (codelumen/landing-page-recipe.md where codelumen is kept)."
+description: "Build a new high-performance marketing landing page, or review an existing one, for a Battoni client/product. Astro static-first, Codelumen design tokens, scored against the seven pillars (Performance, UX, UI, SEO, AEO, GEO, Conversion). Load when asked to scaffold/create a landing page, a public.* or marketing site, a product page; when optimizing one for Lighthouse / Core Web Vitals / SEO / AEO / GEO / AI-SEO / structured data / llms.txt; or to review/audit an existing landing page. Canonical template: public.battoni.dev. Method: the landing-page recipe (codelumen/landing-page-recipe.md where codelumen is kept)."
 license: MIT
 metadata:
   author: balancia
@@ -9,7 +9,7 @@ metadata:
 # Landing Page — Build & Review (Astro)
 
 > **Scope:** marketing/landing pages for real Battoni clients and products. Static-first
-> Astro + CodeLumen design tokens, engineered across the **seven pillars**: Performance,
+> Astro + Codelumen design tokens, engineered across the **seven pillars**: Performance,
 > UX, UI, SEO, AEO, GEO, Conversion.
 >
 > - **Method (do not duplicate here):** the landing-page recipe — pillars, targets, templates,
@@ -96,7 +96,7 @@ by default) and one declared island (`LiveList`) for live values.
    security headers, `llms.txt` spec, robots sitemap.
 3. **Then do the judgement-based pillars the script can't check** — read the page against
    the recipe: UX/conversion (hero answer target, CTA clarity, form friction, mobile),
-   UI (CodeLumen tokens, contrast, radius scale), content depth & E-E-A-T (real About,
+   UI (Codelumen tokens, contrast, radius scale), content depth & E-E-A-T (real About,
    author bio, citations, cluster links), and the GEO/AEO content quality.
 4. **Produce a structured report:** group findings by pillar, mark severity, cite the
    recipe section, and give the concrete fix. Do not edit files unless asked.
@@ -122,7 +122,7 @@ npm test          # astro check + unit tests + astro build + node scripts/audit.
 - Every page passes its locale-relative `path`; canonical and hreflang are derived, never typed.
 - Self-hosted fonts only (Astro Fonts API) — never `fonts.googleapis.com`/`gstatic.com`.
 - All copy in `src/data/` (per locale); never reintroduce hardcoded headings/labels into `.astro` markup.
-- CodeLumen role tokens, not raw hex / Tailwind palettes.
+- Codelumen role tokens, not raw hex / Tailwind palettes.
 - Structured data: Organization + WebPage always; Article/FAQPage/HowTo as applicable.
 - `llms.txt` per spec; the landing FAQ's answers visible (a FAQ page may use native `<details>`); cite real sources only.
 - Never fabricate content, imagery, testimonials, or a Person/author schema.

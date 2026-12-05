@@ -41,12 +41,12 @@ Produce a plan with three parts. Present it and **wait for approval** before cha
   contents** — rule globs, `CLAUDE.md`, `project-context`, command paths, hook patterns, all of
   it — and name-maps **paths** the same way a sync does: `app.balancia/`→`app.<project>/`,
   `api.balancia/`→`api.<project>/`, `docs.balancia/`→`docs.<project>/`, and any file whose own name
-  carries the word (`config/balancia.php`, `battoni-explain-balancia.md` + its `.mdc` mirror).
+  carries the word (`config/balancia.php`, `battoni-explain-balancia.md`).
   `celer-`/`arcus-` rule **filenames** are preserved. No more editing globs by hand:
 
   ```bash
-  python3 cortex/sync/sync.py --init --dry-run   # preview the renames + file count
-  python3 cortex/sync/sync.py --init             # apply
+  python3 -B -m cerebrus sync <project> --init --dry-run   # preview the renames + file count
+  python3 -B -m cerebrus sync <project> --init             # apply
   ```
 
 ### b. Remove unused sub-projects
@@ -55,14 +55,13 @@ For each unused sub-project (`codelumen`, `vitrum`, `liquen` — or `app.balanci
 not used), delete:
 
 - the sub-project folder,
-- its `.claude/rules/*` and `.cursor/rules/*` files,
+- its `.claude/rules/*` files,
 - its `.claude/skills/*` and `.claude/commands/*` (e.g. `battoni-review-arcus-code.md` and `battoni-generate-api-rules.md` if api.balancia is dropped),
-- its row — and any path into it — in `CLAUDE.md` and `.cursor/rules/project-context.mdc` (both
-  are project-owned and keep identical bodies).
+- its row — and any path into it — in `CLAUDE.md` (project-owned).
 
-What stays is the synced layer (`.claude/`, `.cursor/`), and it is written to survive this step:
+What stays is the synced layer (`.claude/`), and it is written to survive this step:
 a synced rule, command or skill may mention `codelumen/` only as "if the project keeps it",
-never as the place a rule lives. After deleting, `grep -rn "codelumen/" .claude .cursor` should
+never as the place a rule lives. After deleting, `grep -rn "codelumen/" .claude` should
 show nothing but those conditional mentions.
 
 ### c. Remove unused feature modules — prune the FULL test surface
@@ -77,18 +76,18 @@ but things **outside** the folder still reference it. For each removed module `<
   - `app.<project>/src/test/msw/handlers.ts` — the module's mock endpoints,
   - `api.<project>/tests/Feature/Modules/<X>/` — its api.balancia feature tests (if any),
   - `app.<project>/e2e/<x>/` — its e2e specs (if any),
-  - its `.claude/rules` / `.cursor/rules` folder-glob entries, if module-specific.
+  - its `.claude/rules` folder-glob entries, if module-specific.
 
 ---
 
 ## Step 3 — Execute (after approval)
 
 1. Write `.cortex-sync.conf` (Step 2a).
-2. Run `python3 cortex/sync/sync.py --init`.
+2. Run `python3 -B -m cerebrus sync <project> --init`.
 3. Delete unused sub-projects and their tooling (Step 2b).
 4. Delete unused feature modules and prune their full test surface (Step 2c).
 5. Sanity-check what remains:
-   - `python3 cortex/sync/sync.py --audit` — every file still classifies,
+   - `python3 -B -m cerebrus sync --audit` — every file still classifies,
    - `make unit` and `make pest` — green for the kept modules.
 
 ---
@@ -98,4 +97,4 @@ but things **outside** the folder still reference it. For each removed module `<
 Report what was renamed, removed, and pruned. End with:
 
 > Project configured as **<project>**. `.cortex-sync.conf` is set, so future balancia updates
-> flow in via `cortex/sync/RUNBOOK.md`. Run `/battoni-start-session` to begin.
+> flow in via Cerebrus: `sync/RUNBOOK.md`. Run `/battoni-start-session` to begin.
